@@ -1,0 +1,50 @@
+import { Navigate, Route, Routes } from "react-router-dom";
+import { useAuth } from "./store/auth";
+import Layout from "./components/Layout";
+import Login from "./pages/Login";
+import Dashboard from "./pages/Dashboard";
+import Products from "./pages/Products";
+import Customers from "./pages/Customers";
+import Vendors from "./pages/Vendors";
+import Warehouses from "./pages/Warehouses";
+import Inventory from "./pages/Inventory";
+import Sales from "./pages/Sales";
+import Purchasing from "./pages/Purchasing";
+import Accounts from "./pages/finance/Accounts";
+import Journals from "./pages/finance/Journals";
+import Receivables from "./pages/finance/Receivables";
+import Audit from "./pages/Audit";
+
+function Protected({ children }: { children: React.ReactNode }) {
+  const token = useAuth((s) => s.accessToken);
+  return token ? <>{children}</> : <Navigate to="/login" replace />;
+}
+
+export default function App() {
+  return (
+    <Routes>
+      <Route path="/login" element={<Login />} />
+      <Route
+        element={
+          <Protected>
+            <Layout />
+          </Protected>
+        }
+      >
+        <Route path="/" element={<Dashboard />} />
+        <Route path="/products" element={<Products />} />
+        <Route path="/customers" element={<Customers />} />
+        <Route path="/vendors" element={<Vendors />} />
+        <Route path="/warehouses" element={<Warehouses />} />
+        <Route path="/inventory" element={<Inventory />} />
+        <Route path="/sales" element={<Sales />} />
+        <Route path="/purchasing" element={<Purchasing />} />
+        <Route path="/finance/accounts" element={<Accounts />} />
+        <Route path="/finance/journals" element={<Journals />} />
+        <Route path="/finance/receivables" element={<Receivables />} />
+        <Route path="/audit" element={<Audit />} />
+      </Route>
+      <Route path="*" element={<Navigate to="/" replace />} />
+    </Routes>
+  );
+}

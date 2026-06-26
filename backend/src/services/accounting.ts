@@ -1,0 +1,58 @@
+import type { Prisma } from "@prisma/client";
+import { nextDocNumber } from "../lib/sequence.js";
+import { ApiError } from "../lib/http.js";
+
+/** Account codes used by automatic posting (must exist in COA seed). */
+export const ACC = {
+  CASH: "1-1000",
+  AR: "1-1200", // Piutang Usaha
+  INVENTORY: "1-1300",
+  AP: "2-1000", // Hutang Usaha
+  SALES_REVENUE: "4-1000",
+  COGS: "5-1000",
+  VAT_OUT: "2-2000", // PPN Keluaran
+  VAT_IN: "1-1400", // PPN Masukan
+} as const;
+
+type Line = { accountCode: string; debit?: number; credit?: number };
+
+/**
+ * Post a balanced journal entry by account CODE. Validates debit == credit.
+ * Must be called inside a transaction.
+ */
+export async function postJournal(
+  tx: Prisma.TransactionClient,
+  params: { memo: string; refType: string; refId: string; lines: Line[] },
+) {
+  const totalDebit = params.lines.reduce((s, l) => s + (l.debit ?? 0), 0);
+  const totalCredit = params.lines.reduce((s, l) => s + (l.credit ?? 0), 0);
+  if (Math.abs(totalDebit - totalCredit) > 0.001) {
+    throw ApiError.badRequest(
+      `Journal not balanced: debit ${totalDebit} != credit ${totalCredit}`,
+    );
+  }
+
+  const codes = [...new Set(params.lines.map((l) => l.accountCode))];
+  const accounts = await tx.account.findMany({ where: { code: { in: codes } } });
+  const byCode = new Map(accounts.map((a) => [a.code, a.id]));
+  for (const c of codes) {
+    if (!byCode.has(c)) throw ApiError.badRequest(`Account code not found: ${c}`);
+  }
+
+  const number = await nextDocNumber(tx, "JV-2026", "JV");
+  return tx.journalEntry.create({
+    data: {
+      number,
+      memo: params.memo,
+      refType: params.refType,
+      refId: params.refId,
+      lines: {
+        create: params.lines.map((l) => ({
+          accountId: byCode.get(l.accountCode)!,
+          debit: l.debit ?? 0,
+          credit: l.credit ?? 0,
+        })),
+      },
+    },
+  });
+}

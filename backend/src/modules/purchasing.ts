@@ -1,0 +1,146 @@
+import { Router } from "express";
+import { z } from "zod";
+import { prisma } from "../lib/prisma.js";
+import { ok, asyncHandler, ApiError } from "../lib/http.js";
+import { nextDocNumber } from "../lib/sequence.js";
+import { moveStock } from "../services/inventory.js";
+import { postJournal, ACC } from "../services/accounting.js";
+import { audit } from "../lib/audit.js";
+
+const router = Router();
+const VAT_RATE = 0.11;
+
+const itemSchema = z.object({
+  productId: z.string().min(1),
+  qty: z.coerce.number().positive(),
+  price: z.coerce.number().nonnegative(),
+});
+const createSchema = z.object({
+  vendorId: z.string().min(1),
+  warehouseId: z.string().min(1),
+  note: z.string().optional(),
+  withTax: z.boolean().default(true),
+  items: z.array(itemSchema).min(1),
+});
+
+router.get(
+  "/orders",
+  asyncHandler(async (req, res) => {
+    const status = req.query.status as string | undefined;
+    const rows = await prisma.purchaseOrder.findMany({
+      where: { status: (status as any) || undefined },
+      include: { vendor: true, items: true, bill: true },
+      orderBy: { createdAt: "desc" },
+      take: 100,
+    });
+    ok(res, rows);
+  }),
+);
+
+router.get(
+  "/orders/:id",
+  asyncHandler(async (req, res) => {
+    const row = await prisma.purchaseOrder.findUnique({
+      where: { id: req.params.id },
+      include: { vendor: true, items: { include: { product: true } }, bill: true },
+    });
+    if (!row) throw ApiError.notFound("Purchase order not found");
+    ok(res, row);
+  }),
+);
+
+router.post(
+  "/orders",
+  asyncHandler(async (req, res) => {
+    const input = createSchema.parse(req.body);
+    const subtotal = input.items.reduce((s, i) => s + i.qty * i.price, 0);
+    const taxAmount = input.withTax ? subtotal * VAT_RATE : 0;
+
+    const order = await prisma.$transaction(async (tx) => {
+      const number = await nextDocNumber(tx, "PO-2026", "PO");
+      return tx.purchaseOrder.create({
+        data: {
+          number,
+          vendorId: input.vendorId,
+          warehouseId: input.warehouseId,
+          note: input.note,
+          subtotal,
+          taxAmount,
+          total: subtotal + taxAmount,
+          items: {
+            create: input.items.map((i) => ({
+              productId: i.productId,
+              qty: i.qty,
+              price: i.price,
+              subtotal: i.qty * i.price,
+            })),
+          },
+        },
+        include: { items: true, vendor: true },
+      });
+    });
+    await audit({ userId: req.user?.sub, action: "CREATE", entity: "PurchaseOrder", entityId: order.id, after: order, ip: req.ip });
+    res.status(201);
+    ok(res, order);
+  }),
+);
+
+/**
+ * Receive a PO (goods receipt): add stock, create the AP bill, post journal:
+ *   Dr Persediaan       subtotal
+ *   Dr PPN Masukan      taxAmount
+ *     Cr Hutang Usaha          total
+ * Also updates product costPrice to the latest purchase price (moving cost).
+ */
+router.post(
+  "/orders/:id/receive",
+  asyncHandler(async (req, res) => {
+    const result = await prisma.$transaction(async (tx) => {
+      const order = await tx.purchaseOrder.findUnique({
+        where: { id: req.params.id },
+        include: { items: true },
+      });
+      if (!order) throw ApiError.notFound("Purchase order not found");
+      if (order.status !== "DRAFT") throw ApiError.badRequest(`Order sudah ${order.status}`);
+
+      for (const it of order.items) {
+        await moveStock(tx, {
+          productId: it.productId,
+          warehouseId: order.warehouseId,
+          type: "IN",
+          qty: Number(it.qty),
+          refType: "PO",
+          refId: order.id,
+          note: `Penerimaan ${order.number}`,
+        });
+        await tx.product.update({ where: { id: it.productId }, data: { costPrice: it.price } });
+      }
+
+      const billNumber = await nextDocNumber(tx, "BILL-2026", "BILL");
+      const bill = await tx.bill.create({
+        data: {
+          number: billNumber,
+          purchaseOrderId: order.id,
+          vendorId: order.vendorId,
+          total: order.total,
+          dueDate: new Date(Date.now() + 30 * 86400000),
+        },
+      });
+
+      const lines = [{ accountCode: ACC.INVENTORY, debit: Number(order.subtotal) }];
+      if (Number(order.taxAmount) > 0) lines.push({ accountCode: ACC.VAT_IN, debit: Number(order.taxAmount) });
+      lines.push({ accountCode: ACC.AP, credit: Number(order.total) });
+      await postJournal(tx, { memo: `Pembelian ${order.number}`, refType: "PO", refId: order.id, lines });
+
+      return tx.purchaseOrder.update({
+        where: { id: order.id },
+        data: { status: "RECEIVED" },
+        include: { bill: true, vendor: true, items: true },
+      });
+    });
+    await audit({ userId: req.user?.sub, action: "RECEIVE", entity: "PurchaseOrder", entityId: result.id, after: result, ip: req.ip });
+    ok(res, result);
+  }),
+);
+
+export default router;

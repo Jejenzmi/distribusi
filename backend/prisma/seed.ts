@@ -1,0 +1,139 @@
+import { PrismaClient } from "@prisma/client";
+import bcrypt from "bcryptjs";
+
+const prisma = new PrismaClient();
+
+// Permission catalog (admin role implicitly has all).
+const PERMISSIONS = [
+  "master.read", "master.write",
+  "inventory.read", "inventory.write",
+  "sales.read", "sales.write",
+  "purchasing.read", "purchasing.write",
+  "finance.read", "finance.write",
+  "reports.read",
+  "admin.users.read", "admin.audit.read",
+];
+
+const CHART_OF_ACCOUNTS = [
+  { code: "1-1000", name: "Kas & Bank", type: "ASSET" },
+  { code: "1-1200", name: "Piutang Usaha", type: "ASSET" },
+  { code: "1-1300", name: "Persediaan Barang", type: "ASSET" },
+  { code: "1-1400", name: "PPN Masukan", type: "ASSET" },
+  { code: "2-1000", name: "Hutang Usaha", type: "LIABILITY" },
+  { code: "2-2000", name: "PPN Keluaran", type: "LIABILITY" },
+  { code: "3-1000", name: "Modal", type: "EQUITY" },
+  { code: "4-1000", name: "Pendapatan Penjualan", type: "REVENUE" },
+  { code: "5-1000", name: "Harga Pokok Penjualan", type: "EXPENSE" },
+  { code: "6-1000", name: "Beban Operasional", type: "EXPENSE" },
+] as const;
+
+async function main() {
+  console.log("Seeding...");
+
+  // Permissions
+  for (const code of PERMISSIONS) {
+    await prisma.permission.upsert({ where: { code }, create: { code }, update: {} });
+  }
+  const allPerms = await prisma.permission.findMany();
+
+  // Roles
+  const adminRole = await prisma.role.upsert({
+    where: { name: "admin" },
+    create: { name: "admin", description: "Administrator (full access)" },
+    update: {},
+  });
+  const staffRole = await prisma.role.upsert({
+    where: { name: "staff" },
+    create: { name: "staff", description: "Operasional" },
+    update: {},
+  });
+  // staff gets read + sales/purchasing/inventory write
+  const staffCodes = new Set(["master.read", "inventory.read", "inventory.write", "sales.read", "sales.write", "purchasing.read", "purchasing.write", "finance.read", "reports.read"]);
+  for (const p of allPerms) {
+    await prisma.rolePermission.upsert({
+      where: { roleId_permissionId: { roleId: adminRole.id, permissionId: p.id } },
+      create: { roleId: adminRole.id, permissionId: p.id },
+      update: {},
+    });
+    if (staffCodes.has(p.code)) {
+      await prisma.rolePermission.upsert({
+        where: { roleId_permissionId: { roleId: staffRole.id, permissionId: p.id } },
+        create: { roleId: staffRole.id, permissionId: p.id },
+        update: {},
+      });
+    }
+  }
+
+  // Branch + Warehouses
+  const branch = await prisma.branch.upsert({
+    where: { code: "HO" },
+    create: { code: "HO", name: "Kantor Pusat Jakarta", address: "Jl. Rawaterate 1 No. 6, Pulogadung, Jakarta Timur" },
+    update: {},
+  });
+  const whMain = await prisma.warehouse.upsert({
+    where: { code: "WH-01" },
+    create: { code: "WH-01", name: "Gudang Utama", branchId: branch.id },
+    update: {},
+  });
+  await prisma.warehouse.upsert({
+    where: { code: "WH-02" },
+    create: { code: "WH-02", name: "Gudang Transit", branchId: branch.id },
+    update: {},
+  });
+
+  // Users
+  const passwordHash = await bcrypt.hash("admin123", 10);
+  await prisma.user.upsert({
+    where: { username: "admin" },
+    create: { username: "admin", fullName: "Administrator", email: "admin@erp.local", passwordHash, roleId: adminRole.id, branchId: branch.id },
+    update: { passwordHash, roleId: adminRole.id },
+  });
+  await prisma.user.upsert({
+    where: { username: "staff" },
+    create: { username: "staff", fullName: "Staff Operasional", email: "staff@erp.local", passwordHash: await bcrypt.hash("staff123", 10), roleId: staffRole.id, branchId: branch.id },
+    update: {},
+  });
+
+  // Chart of accounts
+  for (const a of CHART_OF_ACCOUNTS) {
+    await prisma.account.upsert({ where: { code: a.code }, create: a as any, update: {} });
+  }
+
+  // UoM + Categories
+  const uomPcs = await prisma.uom.upsert({ where: { code: "PCS" }, create: { code: "PCS", name: "Pieces" }, update: {} });
+  const uomBox = await prisma.uom.upsert({ where: { code: "BOX" }, create: { code: "BOX", name: "Box" }, update: {} });
+  const catFmcg = await prisma.productCategory.upsert({ where: { code: "FMCG" }, create: { code: "FMCG", name: "Fast Moving Consumer Goods" }, update: {} });
+  const catFarma = await prisma.productCategory.upsert({ where: { code: "FARMA" }, create: { code: "FARMA", name: "Farmasi & Kesehatan" }, update: {} });
+
+  // Products
+  const products = [
+    { sku: "SKU-001", name: "Sabun Mandi 100gr", categoryId: catFmcg.id, uomId: uomPcs.id, costPrice: 3000, salePrice: 4500, minStock: 100 },
+    { sku: "SKU-002", name: "Pasta Gigi 75gr", categoryId: catFmcg.id, uomId: uomPcs.id, costPrice: 8000, salePrice: 12000, minStock: 80 },
+    { sku: "SKU-003", name: "Vitamin C 1000mg (Box)", categoryId: catFarma.id, uomId: uomBox.id, costPrice: 25000, salePrice: 38000, minStock: 50 },
+    { sku: "SKU-004", name: "Minyak Goreng 1L", categoryId: catFmcg.id, uomId: uomPcs.id, costPrice: 15000, salePrice: 18500, minStock: 60 },
+    { sku: "SKU-005", name: "Hand Sanitizer 500ml", categoryId: catFarma.id, uomId: uomPcs.id, costPrice: 12000, salePrice: 19000, minStock: 40 },
+  ];
+  for (const p of products) {
+    const prod = await prisma.product.upsert({ where: { sku: p.sku }, create: p, update: {} });
+    await prisma.stockBalance.upsert({
+      where: { productId_warehouseId: { productId: prod.id, warehouseId: whMain.id } },
+      create: { productId: prod.id, warehouseId: whMain.id, qty: 150 },
+      update: {},
+    });
+  }
+
+  // Customers + Vendors
+  await prisma.customer.upsert({ where: { code: "CUST-001" }, create: { code: "CUST-001", name: "Toko Sumber Rejeki", phone: "0812345678", address: "Bekasi", creditLimit: 50000000 }, update: {} });
+  await prisma.customer.upsert({ where: { code: "CUST-002" }, create: { code: "CUST-002", name: "Apotek Sehat Sentosa", phone: "0898765432", address: "Jakarta", creditLimit: 30000000 }, update: {} });
+  await prisma.vendor.upsert({ where: { code: "VEN-001" }, create: { code: "VEN-001", name: "PT Distriversa Buanamas", phone: "0211234567", address: "Pulogadung" }, update: {} });
+  await prisma.vendor.upsert({ where: { code: "VEN-002" }, create: { code: "VEN-002", name: "CV Mitra Pasokan", phone: "0227654321", address: "Bandung" }, update: {} });
+
+  console.log("Seed selesai. Login: admin/admin123 atau staff/staff123");
+}
+
+main()
+  .catch((e) => {
+    console.error(e);
+    process.exit(1);
+  })
+  .finally(() => prisma.$disconnect());

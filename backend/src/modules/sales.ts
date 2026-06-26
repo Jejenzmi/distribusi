@@ -1,0 +1,171 @@
+import { Router } from "express";
+import { z } from "zod";
+import { prisma } from "../lib/prisma.js";
+import { ok, asyncHandler, ApiError } from "../lib/http.js";
+import { nextDocNumber } from "../lib/sequence.js";
+import { moveStock } from "../services/inventory.js";
+import { postJournal, ACC } from "../services/accounting.js";
+import { audit } from "../lib/audit.js";
+
+const router = Router();
+const VAT_RATE = 0.11; // PPN 11%
+
+const itemSchema = z.object({
+  productId: z.string().min(1),
+  qty: z.coerce.number().positive(),
+  price: z.coerce.number().nonnegative(),
+});
+const createSchema = z.object({
+  customerId: z.string().min(1),
+  warehouseId: z.string().min(1),
+  note: z.string().optional(),
+  withTax: z.boolean().default(true),
+  items: z.array(itemSchema).min(1),
+});
+
+router.get(
+  "/orders",
+  asyncHandler(async (req, res) => {
+    const status = req.query.status as string | undefined;
+    const rows = await prisma.salesOrder.findMany({
+      where: { status: (status as any) || undefined },
+      include: { customer: true, items: true, invoice: true },
+      orderBy: { createdAt: "desc" },
+      take: 100,
+    });
+    ok(res, rows);
+  }),
+);
+
+router.get(
+  "/orders/:id",
+  asyncHandler(async (req, res) => {
+    const row = await prisma.salesOrder.findUnique({
+      where: { id: req.params.id },
+      include: { customer: true, items: { include: { product: true } }, invoice: true },
+    });
+    if (!row) throw ApiError.notFound("Sales order not found");
+    ok(res, row);
+  }),
+);
+
+router.post(
+  "/orders",
+  asyncHandler(async (req, res) => {
+    const input = createSchema.parse(req.body);
+    const products = await prisma.product.findMany({ where: { id: { in: input.items.map((i) => i.productId) } } });
+    if (products.length !== new Set(input.items.map((i) => i.productId)).size) {
+      throw ApiError.badRequest("Produk tidak valid");
+    }
+    const subtotal = input.items.reduce((s, i) => s + i.qty * i.price, 0);
+    const taxAmount = input.withTax ? subtotal * VAT_RATE : 0;
+
+    const order = await prisma.$transaction(async (tx) => {
+      const number = await nextDocNumber(tx, "SO-2026", "SO");
+      return tx.salesOrder.create({
+        data: {
+          number,
+          customerId: input.customerId,
+          warehouseId: input.warehouseId,
+          note: input.note,
+          subtotal,
+          taxAmount,
+          total: subtotal + taxAmount,
+          items: {
+            create: input.items.map((i) => ({
+              productId: i.productId,
+              qty: i.qty,
+              price: i.price,
+              subtotal: i.qty * i.price,
+            })),
+          },
+        },
+        include: { items: true, customer: true },
+      });
+    });
+    await audit({ userId: req.user?.sub, action: "CREATE", entity: "SalesOrder", entityId: order.id, after: order, ip: req.ip });
+    res.status(201);
+    ok(res, order);
+  }),
+);
+
+/**
+ * Confirm a sales order: deduct stock, create the AR invoice, and post the journal:
+ *   Dr Piutang Usaha (AR)      total
+ *     Cr Pendapatan Penjualan        subtotal
+ *     Cr PPN Keluaran                taxAmount
+ *   Dr HPP (COGS)              cost
+ *     Cr Persediaan                  cost
+ */
+router.post(
+  "/orders/:id/confirm",
+  asyncHandler(async (req, res) => {
+    const result = await prisma.$transaction(async (tx) => {
+      const order = await tx.salesOrder.findUnique({
+        where: { id: req.params.id },
+        include: { items: { include: { product: true } } },
+      });
+      if (!order) throw ApiError.notFound("Sales order not found");
+      if (order.status !== "DRAFT") throw ApiError.badRequest(`Order sudah ${order.status}`);
+
+      let cogs = 0;
+      for (const it of order.items) {
+        await moveStock(tx, {
+          productId: it.productId,
+          warehouseId: order.warehouseId,
+          type: "OUT",
+          qty: -Number(it.qty),
+          refType: "SO",
+          refId: order.id,
+          note: `Penjualan ${order.number}`,
+        });
+        cogs += Number(it.qty) * Number(it.product.costPrice);
+      }
+
+      const invNumber = await nextDocNumber(tx, "INV-2026", "INV");
+      const invoice = await tx.invoice.create({
+        data: {
+          number: invNumber,
+          salesOrderId: order.id,
+          customerId: order.customerId,
+          total: order.total,
+          dueDate: new Date(Date.now() + 30 * 86400000),
+        },
+      });
+
+      const lines = [
+        { accountCode: ACC.AR, debit: Number(order.total) },
+        { accountCode: ACC.SALES_REVENUE, credit: Number(order.subtotal) },
+      ];
+      if (Number(order.taxAmount) > 0) lines.push({ accountCode: ACC.VAT_OUT, credit: Number(order.taxAmount) });
+      if (cogs > 0) {
+        lines.push({ accountCode: ACC.COGS, debit: cogs });
+        lines.push({ accountCode: ACC.INVENTORY, credit: cogs });
+      }
+      await postJournal(tx, { memo: `Penjualan ${order.number}`, refType: "SO", refId: order.id, lines });
+
+      const updated = await tx.salesOrder.update({
+        where: { id: order.id },
+        data: { status: "INVOICED" },
+        include: { invoice: true, customer: true, items: true },
+      });
+      return updated;
+    });
+    await audit({ userId: req.user?.sub, action: "CONFIRM", entity: "SalesOrder", entityId: result.id, after: result, ip: req.ip });
+    ok(res, result);
+  }),
+);
+
+router.post(
+  "/orders/:id/cancel",
+  asyncHandler(async (req, res) => {
+    const order = await prisma.salesOrder.findUnique({ where: { id: req.params.id } });
+    if (!order) throw ApiError.notFound("Sales order not found");
+    if (order.status !== "DRAFT") throw ApiError.badRequest("Hanya draft yang bisa dibatalkan");
+    const updated = await prisma.salesOrder.update({ where: { id: order.id }, data: { status: "CANCELLED" } });
+    await audit({ userId: req.user?.sub, action: "CANCEL", entity: "SalesOrder", entityId: order.id, ip: req.ip });
+    ok(res, updated);
+  }),
+);
+
+export default router;

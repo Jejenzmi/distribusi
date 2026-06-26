@@ -1,0 +1,41 @@
+# Roadmap Modul — ERP Distribusi
+
+Status fondasi (build awal) vs cakupan penuh quotation 008/QUO-ZMI/JUN/2026.
+
+## ✅ Sudah jadi (foundation build, runnable)
+
+| Modul | Status | Catatan |
+|-------|--------|---------|
+| Auth & RBAC | ✅ | JWT access+refresh, role admin/staff, permission catalog |
+| Audit Log | ✅ | Tercatat di setiap CREATE/UPDATE/CONFIRM/RECEIVE/PAY |
+| Master Data | ✅ | Produk, Kategori, UoM, Pelanggan, Vendor, Cabang, Gudang |
+| Inventori | ✅ | Saldo per gudang, kartu stok, adjustment, EWS stok menipis |
+| Penjualan (O2C) | ✅ | SO → konfirmasi → stok keluar + Faktur AR + jurnal otomatis |
+| Pembelian (P2P) | ✅ | PO → terima → stok masuk + Tagihan AP + jurnal otomatis |
+| Keuangan | ✅ | COA, jurnal otomatis berimbang, buku besar/neraca saldo, AR/AP + pembayaran |
+| Dashboard & BI ringkas | ✅ | KPI penjualan, AR/AP, stok menipis, SO terbaru |
+
+## 🔜 Belum dibuat (lanjutan sesuai quotation)
+
+| Modul | Prioritas | Ringkas kebutuhan |
+|-------|-----------|-------------------|
+| Gudang (WMS) lanjutan | Tinggi | Zona/Rak/Bin, putaway, picking per DO, QC penerimaan |
+| Logistik & Ekspedisi | Tinggi | Surat jalan, tracking GPS/transponder, POD, in-transit |
+| Manajemen Retur (RMA) | Tinggi | Retur pelanggan, QC retur, nota kredit, koreksi AR + stok |
+| Pajak (e-Faktur/Coretax) | Tinggi | PPN keluaran/masukan, e-Faktur, output XML Coretax DJP |
+| Manajemen Risiko | Sedang | Credit scoring, cek limit saat SO, aging-based scoring |
+| Manajemen Aset | Sedang | Aset tetap, depresiasi otomatis → jurnal, jadwal maintenance |
+| Legal & Kemitraan (EWS) | Sedang | EWS izin/kontrak, repositori dokumen, blokir entitas |
+| CRM & Loyalty | Sedang | Pipeline lead, poin loyalty, kampanye |
+| SFA & Salesman | Sedang | Route plan, check-in GPS, taking order, target & komisi |
+| Portal Mitra | Rendah | Self-service supplier & pelanggan |
+| Laporan & BI lengkap | Rendah | Data warehouse, forecasting, export PDF/Excel terjadwal |
+| **Mobile App (Flutter)** | Tinggi | App lapangan: SFA, approval, dashboard, tracking |
+
+## Catatan arsitektur
+
+- Setiap transaksi memicu **jurnal otomatis** (`services/accounting.ts`) + **audit log** (`lib/audit.ts`).
+- Posting jurnal selalu divalidasi **balance** (debit = kredit) sebelum commit.
+- Pergerakan stok terpusat di `services/inventory.ts` (atomic, anti-stok-negatif).
+- Penomoran dokumen atomic via `DocSequence` (`lib/sequence.ts`).
+- Pola modul baru: tambah model di `schema.prisma` → service (jika ada posting) → `modules/<nama>.ts` → daftarkan di `routes.ts` → halaman di `frontend/src/pages`.

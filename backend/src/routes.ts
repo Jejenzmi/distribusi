@@ -1,0 +1,26 @@
+import { Router } from "express";
+import { authenticate } from "./middleware/auth.js";
+import authModule from "./modules/auth.js";
+import masterModule from "./modules/master.js";
+import inventoryModule from "./modules/inventory.js";
+import salesModule from "./modules/sales.js";
+import purchasingModule from "./modules/purchasing.js";
+import financeModule from "./modules/finance.js";
+import reportsModule from "./modules/reports.js";
+import adminModule from "./modules/admin.js";
+
+const api = Router();
+
+api.use("/auth", authModule);
+
+// Everything below requires a valid token.
+api.use(authenticate);
+api.use("/master", masterModule);
+api.use("/inventory", inventoryModule);
+api.use("/sales", salesModule);
+api.use("/purchasing", purchasingModule);
+api.use("/finance", financeModule);
+api.use("/reports", reportsModule);
+api.use("/admin", adminModule);
+
+export default api;
