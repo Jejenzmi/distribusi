@@ -11,8 +11,12 @@ export const ACC = {
   SALES_REVENUE: "4-1000",
   SALES_RETURN: "4-2000", // contra-revenue
   COGS: "5-1000",
+  OPEX: "6-1000", // Beban Operasional
   VAT_OUT: "2-2000", // PPN Keluaran
   VAT_IN: "1-1400", // PPN Masukan
+  FIXED_ASSET: "1-1500", // Aset Tetap
+  ACCUM_DEP: "1-1600", // Akumulasi Penyusutan (kontra-aset)
+  DEP_EXPENSE: "6-2000", // Beban Penyusutan
 } as const;
 
 type Line = { accountCode: string; debit?: number; credit?: number };

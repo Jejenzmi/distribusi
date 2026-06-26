@@ -383,6 +383,54 @@ model CreditNote {
   createdAt     DateTime    @default(now())
 }
 
+// ───────────────────────── Manajemen Aset ─────────────────────────
+enum AssetStatus {
+  ACTIVE
+  DISPOSED
+}
+
+model FixedAsset {
+  id                      String              @id @default(cuid())
+  code                    String              @unique // AST-xxxxx
+  name                    String
+  category                String?
+  acquisitionDate         DateTime
+  acquisitionCost         Decimal             @db.Decimal(18, 2)
+  salvageValue            Decimal             @default(0) @db.Decimal(18, 2) // nilai residu
+  usefulLifeMonths        Int                 // masa manfaat (bulan)
+  accumulatedDepreciation Decimal             @default(0) @db.Decimal(18, 2)
+  status                  AssetStatus         @default(ACTIVE)
+  lastDepreciationPeriod  String?             // YYYY-MM terakhir disusutkan
+  disposedAt              DateTime?
+  depreciations           DepreciationEntry[]
+  maintenances            AssetMaintenance[]
+  createdAt               DateTime            @default(now())
+  updatedAt               DateTime            @updatedAt
+}
+
+model DepreciationEntry {
+  id             String     @id @default(cuid())
+  assetId        String
+  asset          FixedAsset @relation(fields: [assetId], references: [id], onDelete: Cascade)
+  period         String     // YYYY-MM
+  amount         Decimal    @db.Decimal(18, 2)
+  bookValueAfter Decimal    @db.Decimal(18, 2)
+  createdAt      DateTime   @default(now())
+  @@unique([assetId, period])
+}
+
+model AssetMaintenance {
+  id            String     @id @default(cuid())
+  assetId       String
+  asset         FixedAsset @relation(fields: [assetId], references: [id], onDelete: Cascade)
+  scheduledDate DateTime
+  description   String
+  status        String     @default("SCHEDULED") // SCHEDULED | DONE
+  cost          Decimal    @default(0) @db.Decimal(18, 2)
+  doneDate      DateTime?
+  createdAt     DateTime   @default(now())
+}
+
 // ───────────────────────── Logistik & Ekspedisi ─────────────────────────
 enum ShipmentStatus {
   PENDING    // surat jalan dibuat, belum berangkat

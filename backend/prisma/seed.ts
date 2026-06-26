@@ -24,8 +24,11 @@ const CHART_OF_ACCOUNTS = [
   { code: "3-1000", name: "Modal", type: "EQUITY" },
   { code: "4-1000", name: "Pendapatan Penjualan", type: "REVENUE" },
   { code: "4-2000", name: "Retur Penjualan", type: "REVENUE" },
+  { code: "1-1500", name: "Aset Tetap", type: "ASSET" },
+  { code: "1-1600", name: "Akumulasi Penyusutan", type: "ASSET" },
   { code: "5-1000", name: "Harga Pokok Penjualan", type: "EXPENSE" },
   { code: "6-1000", name: "Beban Operasional", type: "EXPENSE" },
+  { code: "6-2000", name: "Beban Penyusutan", type: "EXPENSE" },
 ] as const;
 
 async function main() {
@@ -136,6 +139,23 @@ async function main() {
   await prisma.customer.upsert({ where: { code: "CUST-002" }, create: { code: "CUST-002", name: "Apotek Sehat Sentosa", phone: "0898765432", address: "Jakarta", npwp: "03.456.789.0-123.000", creditLimit: 30000000 }, update: { npwp: "03.456.789.0-123.000" } });
   await prisma.vendor.upsert({ where: { code: "VEN-001" }, create: { code: "VEN-001", name: "PT Inti Pangan Sejahtera", phone: "0211234567", address: "Pulogadung", npwp: "04.567.890.1-234.000" }, update: { npwp: "04.567.890.1-234.000" } });
   await prisma.vendor.upsert({ where: { code: "VEN-002" }, create: { code: "VEN-002", name: "CV Mitra Pasokan", phone: "0227654321", address: "Bandung", npwp: "05.678.901.2-345.000" }, update: { npwp: "05.678.901.2-345.000" } });
+
+  // Sample fixed assets (acquired earlier so depreciation has run-up periods)
+  await prisma.fixedAsset.upsert({
+    where: { code: "AST-001" },
+    create: { code: "AST-001", name: "Truk Box Mitsubishi Canter", category: "Kendaraan", acquisitionDate: new Date("2025-01-15"), acquisitionCost: 360000000, salvageValue: 60000000, usefulLifeMonths: 60 },
+    update: {},
+  });
+  await prisma.fixedAsset.upsert({
+    where: { code: "AST-002" },
+    create: { code: "AST-002", name: "Forklift Toyota 2.5T", category: "Alat Berat", acquisitionDate: new Date("2025-06-01"), acquisitionCost: 180000000, salvageValue: 30000000, usefulLifeMonths: 60 },
+    update: {},
+  });
+  await prisma.fixedAsset.upsert({
+    where: { code: "AST-003" },
+    create: { code: "AST-003", name: "Server & Perangkat IT", category: "Elektronik", acquisitionDate: new Date("2026-01-10"), acquisitionCost: 90000000, salvageValue: 9000000, usefulLifeMonths: 36 },
+    update: {},
+  });
 
   console.log("Seed selesai. Login: admin/admin123 atau staff/staff123");
 }

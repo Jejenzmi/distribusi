@@ -16,6 +16,7 @@ Status fondasi (build awal) vs cakupan penuh quotation 008/QUO-ZMI/JUN/2026.
 | Logistik & Ekspedisi | ✅ | Surat jalan dari SO → dispatch → tracking GPS (peta OSM) → POD bukti terima |
 | Pajak (e-Faktur/Coretax) | ✅ | NSFP, faktur keluaran/masukan, rekap SPT Masa PPN, export XML Coretax DJP |
 | Manajemen Risiko | ✅ | Credit scoring (utilisasi+tunggakan), klasifikasi risiko, enforcement limit kredit saat konfirmasi SO |
+| Manajemen Aset | ✅ | Aset tetap, penyusutan garis lurus otomatis → jurnal, jadwal perawatan, pelepasan aset |
 | Keuangan | ✅ | COA, jurnal otomatis berimbang, buku besar/neraca saldo, AR/AP + pembayaran, nota kredit |
 | Dashboard & BI ringkas | ✅ | KPI penjualan, AR/AP, stok menipis, SO terbaru |
 
@@ -24,7 +25,6 @@ Status fondasi (build awal) vs cakupan penuh quotation 008/QUO-ZMI/JUN/2026.
 | Modul | Prioritas | Ringkas kebutuhan |
 |-------|-----------|-------------------|
 | Gudang (WMS) lanjutan | Tinggi | Zona/Rak/Bin, putaway, picking per DO, QC penerimaan |
-| Manajemen Aset | Sedang | Aset tetap, depresiasi otomatis → jurnal, jadwal maintenance |
 | Legal & Kemitraan (EWS) | Sedang | EWS izin/kontrak, repositori dokumen, blokir entitas |
 | CRM & Loyalty | Sedang | Pipeline lead, poin loyalty, kampanye |
 | SFA & Salesman | Sedang | Route plan, check-in GPS, taking order, target & komisi |
