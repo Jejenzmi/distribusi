@@ -157,6 +157,18 @@ async function main() {
     update: {},
   });
 
+  // Sample CRM leads (pipeline)
+  if ((await prisma.lead.count()) === 0) {
+    await prisma.lead.createMany({
+      data: [
+        { name: "Pak Hendra", company: "Toko Berkah Jaya", phone: "0813111222", source: "Kanvasing", stage: "NEW", estimatedValue: 25000000, note: "Tertarik produk FMCG" },
+        { name: "Bu Ratna", company: "Apotek Medika", phone: "0814333444", source: "Referral", stage: "QUALIFIED", estimatedValue: 40000000, note: "Minta penawaran farmasi" },
+        { name: "Pak Joko", company: "Minimarket Sejahtera", phone: "0815555666", source: "Web", stage: "QUALIFIED", estimatedValue: 60000000 },
+        { name: "Bu Lia", company: "Grosir Hemat", phone: "0816777888", source: "Pameran", stage: "LOST", estimatedValue: 15000000, note: "Pilih kompetitor" },
+      ],
+    });
+  }
+
   console.log("Seed selesai. Login: admin/admin123 atau staff/staff123");
 }
 

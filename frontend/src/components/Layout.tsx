@@ -11,6 +11,7 @@ const NAV = [
   { section: "Operasional" },
   { to: "/inventory", label: "Inventori", icon: "📋" },
   { to: "/sales", label: "Penjualan", icon: "🛒" },
+  { to: "/crm", label: "CRM & Loyalty", icon: "🤝" },
   { to: "/purchasing", label: "Pembelian", icon: "🧾" },
   { to: "/returns", label: "Retur (RMA)", icon: "↩️" },
   { to: "/logistics", label: "Logistik", icon: "🚚" },

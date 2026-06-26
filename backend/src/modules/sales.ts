@@ -6,6 +6,7 @@ import { nextDocNumber } from "../lib/sequence.js";
 import { moveStock } from "../services/inventory.js";
 import { postJournal, ACC } from "../services/accounting.js";
 import { creditCheck } from "../services/risk.js";
+import { awardPoints } from "../services/loyalty.js";
 import { audit } from "../lib/audit.js";
 
 const router = Router();
@@ -154,6 +155,9 @@ router.post(
         lines.push({ accountCode: ACC.INVENTORY, credit: cogs });
       }
       await postJournal(tx, { memo: `Penjualan ${order.number}`, refType: "SO", refId: order.id, lines });
+
+      // Loyalty: poin otomatis dari nilai penjualan.
+      await awardPoints(tx, order.customerId, Number(order.total), `Penjualan ${order.number}`);
 
       const updated = await tx.salesOrder.update({
         where: { id: order.id },
