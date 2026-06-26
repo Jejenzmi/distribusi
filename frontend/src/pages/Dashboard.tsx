@@ -18,10 +18,16 @@ function Stat({ label, value, color }: { label: string; value: string; color: st
   );
 }
 
+interface LegalDoc { id: string; title: string; entity: string; expiryDate: string; daysToExpiry: number; ewsLevel: string }
+
 export default function Dashboard() {
   const { data, isLoading } = useQuery({
     queryKey: ["dashboard"],
     queryFn: () => unwrap<DashboardData>(api.get("/reports/dashboard")),
+  });
+  const legal = useQuery({
+    queryKey: ["legal-ews-dash"],
+    queryFn: () => unwrap<LegalDoc[]>(api.get("/legal/ews")),
   });
 
   if (isLoading || !data) return <div className="text-slate-400">Memuat dashboard...</div>;
@@ -86,6 +92,27 @@ export default function Dashboard() {
           )}
         </Card>
       </div>
+
+      <Card className="p-5 mt-5">
+        <h3 className="font-semibold text-slate-800 mb-3">📜 Dokumen Legal Mendekati Kadaluarsa (EWS)</h3>
+        {!legal.data?.length ? (
+          <Empty msg="Tidak ada dokumen yang perlu perhatian" />
+        ) : (
+          <div className="space-y-2">
+            {legal.data.slice(0, 6).map((d) => (
+              <div key={d.id} className="flex items-center justify-between text-sm py-1.5 border-b border-slate-50 last:border-0">
+                <div>
+                  <span className="font-medium text-slate-700">{d.title}</span>
+                  <span className="text-slate-400 ml-2">{d.entity}</span>
+                </div>
+                <span className={`font-medium ${d.daysToExpiry < 0 ? "text-red-700" : d.daysToExpiry <= 30 ? "text-amber-600" : "text-blue-600"}`}>
+                  {d.daysToExpiry < 0 ? `lewat ${-d.daysToExpiry} hari` : `${d.daysToExpiry} hari lagi`}
+                </span>
+              </div>
+            ))}
+          </div>
+        )}
+      </Card>
     </div>
   );
 }

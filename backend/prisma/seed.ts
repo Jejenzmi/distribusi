@@ -188,6 +188,19 @@ async function main() {
     });
   }
 
+  // Sample legal documents (EWS — variasi masa berlaku)
+  if ((await prisma.legalDocument.count()) === 0) {
+    await prisma.legalDocument.createMany({
+      data: [
+        { title: "Sertifikat Halal Gudang Utama", docType: "SERTIFIKAT", entity: "Gudang Pusat Jakarta", number: "HAL-2024-0098", issuer: "BPJPH", issuedDate: new Date("2024-07-03"), expiryDate: new Date("2026-07-03") },
+        { title: "Kontrak Distribusi PT Sumber Pangan", docType: "KONTRAK_MITRA", entity: "PT Sumber Pangan", number: "KTR-2025-014", issuedDate: new Date("2025-07-20"), expiryDate: new Date("2026-07-20") },
+        { title: "TDP Outlet Bekasi", docType: "LEGALITAS", entity: "Outlet Bekasi", number: "TDP-09.05.1.234", issuedDate: new Date("2021-05-01"), expiryDate: new Date("2026-05-01") },
+        { title: "Izin Usaha (SIUP) Cabang Jakarta", docType: "IZIN_USAHA", entity: "Cabang Jakarta Timur", number: "SIUP-503/2024", issuer: "DPMPTSP", issuedDate: new Date("2024-09-10"), expiryDate: new Date("2026-09-10") },
+        { title: "Nomor Induk Berusaha (NIB)", docType: "LEGALITAS", entity: "PT Distriversa Buanamas", number: "NIB-1234567890", issuedDate: new Date("2022-06-01"), expiryDate: new Date("2027-06-01") },
+      ],
+    });
+  }
+
   console.log("Seed selesai. Login: admin/admin123 atau staff/staff123");
 }
 

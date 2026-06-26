@@ -386,6 +386,23 @@ model CreditNote {
   createdAt     DateTime    @default(now())
 }
 
+// ───────────────────────── Legal & Kemitraan ─────────────────────────
+model LegalDocument {
+  id          String   @id @default(cuid())
+  title       String
+  docType     String   // IZIN_USAHA | KONTRAK_MITRA | SERTIFIKAT | LEGALITAS | LAINNYA
+  entity      String   // nama mitra / cabang / outlet terkait
+  number      String?  // nomor dokumen
+  issuer      String?  // penerbit
+  issuedDate  DateTime?
+  expiryDate  DateTime
+  status      String   @default("ACTIVE") // ACTIVE | ARCHIVED
+  note        String?
+  createdAt   DateTime @default(now())
+  updatedAt   DateTime @updatedAt
+  @@index([expiryDate])
+}
+
 // ───────────────────────── SFA & Salesman ─────────────────────────
 model Salesman {
   id             String        @id @default(cuid())

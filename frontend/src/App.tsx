@@ -20,6 +20,7 @@ import Logistics from "./pages/Logistics";
 import Assets from "./pages/Assets";
 import CRM from "./pages/CRM";
 import SFA from "./pages/SFA";
+import Legal from "./pages/Legal";
 import Audit from "./pages/Audit";
 
 function Protected({ children }: { children: React.ReactNode }) {
@@ -50,6 +51,7 @@ export default function App() {
         <Route path="/logistics" element={<Logistics />} />
         <Route path="/crm" element={<CRM />} />
         <Route path="/sfa" element={<SFA />} />
+        <Route path="/legal" element={<Legal />} />
         <Route path="/finance/accounts" element={<Accounts />} />
         <Route path="/finance/journals" element={<Journals />} />
         <Route path="/finance/receivables" element={<Receivables />} />
