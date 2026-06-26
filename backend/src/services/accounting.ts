@@ -9,6 +9,7 @@ export const ACC = {
   INVENTORY: "1-1300",
   AP: "2-1000", // Hutang Usaha
   SALES_REVENUE: "4-1000",
+  SALES_RETURN: "4-2000", // contra-revenue
   COGS: "5-1000",
   VAT_OUT: "2-2000", // PPN Keluaran
   VAT_IN: "1-1400", // PPN Masukan

@@ -33,7 +33,7 @@ router.get(
       }),
     ]);
 
-    const arOutstanding = invoices.reduce((s, i) => s + (Number(i.total) - Number(i.paidAmount)), 0);
+    const arOutstanding = invoices.reduce((s, i) => s + (Number(i.total) - Number(i.paidAmount) - Number(i.creditedAmount)), 0);
     const apOutstanding = bills.reduce((s, b) => s + (Number(b.total) - Number(b.paidAmount)), 0);
     const salesTotal = invoices.reduce((s, i) => s + Number(i.total), 0);
     const low = lowStock.filter(

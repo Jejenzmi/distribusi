@@ -3,7 +3,7 @@ import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { api, unwrap, apiError } from "../../lib/api";
 import { Button, Card, Empty, Field, Input, Modal, PageHeader, Table, Badge, fmtIDR, fmtDate } from "../../components/ui";
 
-interface Invoice { id: string; number: string; total: string; paidAmount: string; status: string; dueDate?: string; customer: { name: string } }
+interface Invoice { id: string; number: string; total: string; paidAmount: string; creditedAmount: string; status: string; dueDate?: string; customer: { name: string } }
 interface Bill { id: string; number: string; total: string; paidAmount: string; status: string; dueDate?: string; vendor: { name: string } }
 
 export default function Receivables() {
@@ -33,9 +33,9 @@ export default function Receivables() {
       {tab === "ar" && (
         <Card>
           {invoices.isLoading ? <div className="p-8 text-center text-slate-400">Memuat...</div> : !invoices.data?.length ? <Empty /> : (
-            <Table head={["Faktur", "Pelanggan", "Jatuh Tempo", "Total", "Terbayar", "Sisa", "Status", ""]}>
+            <Table head={["Faktur", "Pelanggan", "Jatuh Tempo", "Total", "Terbayar", "Nota Kredit", "Sisa", "Status", ""]}>
               {invoices.data.map((inv) => {
-                const sisa = Number(inv.total) - Number(inv.paidAmount);
+                const sisa = Number(inv.total) - Number(inv.paidAmount) - Number(inv.creditedAmount ?? 0);
                 return (
                   <tr key={inv.id} className="hover:bg-slate-50">
                     <td className="px-4 py-3 font-medium">{inv.number}</td>
@@ -43,6 +43,7 @@ export default function Receivables() {
                     <td className="px-4 py-3 text-slate-500">{inv.dueDate ? fmtDate(inv.dueDate) : "-"}</td>
                     <td className="px-4 py-3">{fmtIDR(inv.total)}</td>
                     <td className="px-4 py-3 text-slate-500">{fmtIDR(inv.paidAmount)}</td>
+                    <td className="px-4 py-3 text-slate-500">{fmtIDR(inv.creditedAmount ?? 0)}</td>
                     <td className="px-4 py-3 font-medium">{fmtIDR(sisa)}</td>
                     <td className="px-4 py-3"><Badge value={inv.status} /></td>
                     <td className="px-4 py-3 text-right">
@@ -79,7 +80,7 @@ export default function Receivables() {
       {pay && (
         <Modal title={`Bayar Faktur ${pay.number}`} onClose={() => setPay(null)}>
           <div className="space-y-3">
-            <p className="text-sm text-slate-500">Sisa tagihan: <b>{fmtIDR(Number(pay.total) - Number(pay.paidAmount))}</b></p>
+            <p className="text-sm text-slate-500">Sisa tagihan: <b>{fmtIDR(Number(pay.total) - Number(pay.paidAmount) - Number(pay.creditedAmount ?? 0))}</b></p>
             <Field label="Jumlah Bayar"><Input type="number" value={amount} onChange={(e) => setAmount(e.target.value)} /></Field>
             {error && <div className="text-sm text-red-600 bg-red-50 rounded-lg px-3 py-2">{error}</div>}
             <div className="flex justify-end gap-2">

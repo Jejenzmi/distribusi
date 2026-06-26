@@ -118,6 +118,7 @@ model Product {
   movements   StockMovement[]
   soItems     SalesOrderItem[]
   poItems     PurchaseOrderItem[]
+  returnItems SalesReturnItem[]
   createdAt   DateTime         @default(now())
   updatedAt   DateTime         @updatedAt
 }
@@ -169,6 +170,8 @@ model Customer {
   isActive    Boolean      @default(true)
   orders      SalesOrder[]
   invoices    Invoice[]
+  returns     SalesReturn[]
+  creditNotes CreditNote[]
   createdAt   DateTime     @default(now())
 }
 
@@ -208,6 +211,7 @@ model SalesOrder {
   note        String?
   items       SalesOrderItem[]
   invoice     Invoice?
+  returns     SalesReturn[]
   createdAt   DateTime         @default(now())
   updatedAt   DateTime         @updatedAt
 }
@@ -232,10 +236,11 @@ model Invoice {
   customer    Customer    @relation(fields: [customerId], references: [id])
   date        DateTime    @default(now())
   dueDate     DateTime?
-  total       Decimal     @db.Decimal(18, 2)
-  paidAmount  Decimal     @default(0) @db.Decimal(18, 2)
-  status      String      @default("UNPAID") // UNPAID | PARTIAL | PAID
-  createdAt   DateTime    @default(now())
+  total          Decimal  @db.Decimal(18, 2)
+  paidAmount     Decimal  @default(0) @db.Decimal(18, 2)
+  creditedAmount Decimal  @default(0) @db.Decimal(18, 2) // dikurangi nota kredit retur
+  status         String   @default("UNPAID") // UNPAID | PARTIAL | PAID
+  createdAt      DateTime @default(now())
 }
 
 // ───────────────────────── Pembelian (Procure-to-Pay) ─────────────────────────
@@ -320,6 +325,56 @@ model JournalLine {
   account   Account      @relation(fields: [accountId], references: [id])
   debit     Decimal      @default(0) @db.Decimal(18, 2)
   credit    Decimal      @default(0) @db.Decimal(18, 2)
+}
+
+// ───────────────────────── Retur Penjualan (RMA) ─────────────────────────
+enum ReturnStatus {
+  DRAFT
+  APPROVED
+  REJECTED
+}
+
+model SalesReturn {
+  id           String            @id @default(cuid())
+  number       String            @unique
+  salesOrderId String
+  salesOrder   SalesOrder        @relation(fields: [salesOrderId], references: [id])
+  customerId   String
+  customer     Customer          @relation(fields: [customerId], references: [id])
+  warehouseId  String
+  date         DateTime          @default(now())
+  status       ReturnStatus      @default(DRAFT)
+  subtotal     Decimal           @default(0) @db.Decimal(18, 2)
+  taxAmount    Decimal           @default(0) @db.Decimal(18, 2)
+  total        Decimal           @default(0) @db.Decimal(18, 2)
+  reason       String?
+  items        SalesReturnItem[]
+  creditNote   CreditNote?
+  createdAt    DateTime          @default(now())
+  updatedAt    DateTime          @updatedAt
+}
+
+model SalesReturnItem {
+  id        String      @id @default(cuid())
+  returnId  String
+  return    SalesReturn @relation(fields: [returnId], references: [id], onDelete: Cascade)
+  productId String
+  product   Product     @relation(fields: [productId], references: [id])
+  qty       Decimal     @db.Decimal(18, 2)
+  price     Decimal     @db.Decimal(18, 2)
+  subtotal  Decimal     @db.Decimal(18, 2)
+}
+
+model CreditNote {
+  id            String      @id @default(cuid())
+  number        String      @unique
+  salesReturnId String      @unique
+  salesReturn   SalesReturn @relation(fields: [salesReturnId], references: [id])
+  customerId    String
+  customer      Customer    @relation(fields: [customerId], references: [id])
+  date          DateTime    @default(now())
+  total         Decimal     @db.Decimal(18, 2)
+  createdAt     DateTime    @default(now())
 }
 
 // ───────────────────────── Sequence helper ─────────────────────────

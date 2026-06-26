@@ -10,6 +10,7 @@ import Warehouses from "./pages/Warehouses";
 import Inventory from "./pages/Inventory";
 import Sales from "./pages/Sales";
 import Purchasing from "./pages/Purchasing";
+import Returns from "./pages/Returns";
 import Accounts from "./pages/finance/Accounts";
 import Journals from "./pages/finance/Journals";
 import Receivables from "./pages/finance/Receivables";
@@ -39,6 +40,7 @@ export default function App() {
         <Route path="/inventory" element={<Inventory />} />
         <Route path="/sales" element={<Sales />} />
         <Route path="/purchasing" element={<Purchasing />} />
+        <Route path="/returns" element={<Returns />} />
         <Route path="/finance/accounts" element={<Accounts />} />
         <Route path="/finance/journals" element={<Journals />} />
         <Route path="/finance/receivables" element={<Receivables />} />

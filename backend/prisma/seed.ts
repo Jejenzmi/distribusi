@@ -23,6 +23,7 @@ const CHART_OF_ACCOUNTS = [
   { code: "2-2000", name: "PPN Keluaran", type: "LIABILITY" },
   { code: "3-1000", name: "Modal", type: "EQUITY" },
   { code: "4-1000", name: "Pendapatan Penjualan", type: "REVENUE" },
+  { code: "4-2000", name: "Retur Penjualan", type: "REVENUE" },
   { code: "5-1000", name: "Harga Pokok Penjualan", type: "EXPENSE" },
   { code: "6-1000", name: "Beban Operasional", type: "EXPENSE" },
 ] as const;
