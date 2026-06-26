@@ -173,6 +173,7 @@ model Customer {
   invoices    Invoice[]
   returns     SalesReturn[]
   creditNotes CreditNote[]
+  shipments   Shipment[]
   createdAt   DateTime     @default(now())
 }
 
@@ -214,6 +215,7 @@ model SalesOrder {
   items       SalesOrderItem[]
   invoice     Invoice?
   returns     SalesReturn[]
+  shipment    Shipment?
   createdAt   DateTime         @default(now())
   updatedAt   DateTime         @updatedAt
 }
@@ -379,6 +381,45 @@ model CreditNote {
   date          DateTime    @default(now())
   total         Decimal     @db.Decimal(18, 2)
   createdAt     DateTime    @default(now())
+}
+
+// ───────────────────────── Logistik & Ekspedisi ─────────────────────────
+enum ShipmentStatus {
+  PENDING    // surat jalan dibuat, belum berangkat
+  IN_TRANSIT // dalam perjalanan
+  DELIVERED  // terkirim (POD diterima)
+  FAILED     // gagal kirim
+}
+
+model Shipment {
+  id            String             @id @default(cuid())
+  number        String             @unique // DO-xxxxx (surat jalan)
+  salesOrderId  String             @unique
+  salesOrder    SalesOrder         @relation(fields: [salesOrderId], references: [id])
+  customerId    String
+  customer      Customer           @relation(fields: [customerId], references: [id])
+  driverName    String?
+  vehicleNo     String?
+  status        ShipmentStatus     @default(PENDING)
+  dispatchedAt  DateTime?
+  deliveredAt   DateTime?
+  lastLat       Float?
+  lastLng       Float?
+  podReceiver   String?            // nama penerima (Proof of Delivery)
+  podNote       String?
+  positions     ShipmentPosition[]
+  createdAt     DateTime           @default(now())
+  updatedAt     DateTime           @updatedAt
+}
+
+model ShipmentPosition {
+  id         String   @id @default(cuid())
+  shipmentId String
+  shipment   Shipment @relation(fields: [shipmentId], references: [id], onDelete: Cascade)
+  lat        Float
+  lng        Float
+  note       String?
+  createdAt  DateTime @default(now())
 }
 
 // ───────────────────────── Pajak (e-Faktur / Coretax) ─────────────────────────

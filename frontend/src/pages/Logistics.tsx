@@ -1,0 +1,220 @@
+import { useState } from "react";
+import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
+import { api, unwrap, apiError } from "../lib/api";
+import { Button, Card, Empty, Field, Input, Modal, PageHeader, Select, Table, fmtDate } from "../components/ui";
+
+interface Position { id: string; lat: number; lng: number; note?: string; createdAt: string }
+interface Shipment {
+  id: string;
+  number: string;
+  status: string;
+  driverName?: string;
+  vehicleNo?: string;
+  dispatchedAt?: string;
+  deliveredAt?: string;
+  lastLat?: number;
+  lastLng?: number;
+  podReceiver?: string;
+  podNote?: string;
+  customer: { name: string };
+  salesOrder: { number: string };
+  positions?: Position[];
+}
+
+const WAREHOUSE = { lat: -6.1865, lng: 106.9008 }; // Gudang Pulogadung
+
+const ST: Record<string, { label: string; cls: string }> = {
+  PENDING: { label: "Menunggu", cls: "bg-slate-100 text-slate-600" },
+  IN_TRANSIT: { label: "Dalam Perjalanan", cls: "bg-blue-100 text-blue-700" },
+  DELIVERED: { label: "Terkirim", cls: "bg-green-100 text-green-700" },
+  FAILED: { label: "Gagal", cls: "bg-red-100 text-red-600" },
+};
+function StatusBadge({ s }: { s: string }) {
+  const x = ST[s] ?? { label: s, cls: "bg-slate-100 text-slate-600" };
+  return <span className={`px-2 py-0.5 rounded-full text-xs font-medium ${x.cls}`}>{x.label}</span>;
+}
+
+function MiniMap({ lat, lng }: { lat: number; lng: number }) {
+  const d = 0.02;
+  const bbox = `${lng - d},${lat - d},${lng + d},${lat + d}`;
+  const src = `https://www.openstreetmap.org/export/embed.html?bbox=${bbox}&layer=mapnik&marker=${lat},${lng}`;
+  return <iframe title="peta" className="w-full h-56 rounded-lg border border-slate-200" src={src} loading="lazy" />;
+}
+
+export default function Logistics() {
+  const qc = useQueryClient();
+  const [openCreate, setOpenCreate] = useState(false);
+  const [soId, setSoId] = useState("");
+  const [driver, setDriver] = useState("");
+  const [vehicle, setVehicle] = useState("");
+  const [error, setError] = useState("");
+
+  const [detailId, setDetailId] = useState<string | null>(null);
+  const [trackFor, setTrackFor] = useState<Shipment | null>(null);
+  const [podFor, setPodFor] = useState<Shipment | null>(null);
+  const [trk, setTrk] = useState({ lat: "", lng: "", note: "" });
+  const [pod, setPod] = useState({ podReceiver: "", podNote: "" });
+
+  const shipments = useQuery({ queryKey: ["shipments"], queryFn: () => unwrap<Shipment[]>(api.get("/logistics/shipments")) });
+  const deliverable = useQuery({ queryKey: ["deliverable"], queryFn: () => unwrap<any[]>(api.get("/logistics/deliverable")) });
+  const detail = useQuery({ queryKey: ["shipment", detailId], queryFn: () => unwrap<Shipment>(api.get(`/logistics/shipments/${detailId}`)), enabled: !!detailId });
+
+  const invalidate = () => ["shipments", "deliverable", "shipment"].forEach((k) => qc.invalidateQueries({ queryKey: [k] }));
+
+  const create = useMutation({
+    mutationFn: () => unwrap(api.post("/logistics/shipments", { salesOrderId: soId, driverName: driver, vehicleNo: vehicle })),
+    onSuccess: () => { invalidate(); setOpenCreate(false); setSoId(""); setDriver(""); setVehicle(""); setError(""); },
+    onError: (e) => setError(apiError(e)),
+  });
+  const dispatch = useMutation({
+    mutationFn: (id: string) => unwrap(api.post(`/logistics/shipments/${id}/dispatch`, WAREHOUSE)),
+    onSuccess: invalidate,
+    onError: (e) => alert(apiError(e)),
+  });
+  const track = useMutation({
+    mutationFn: () => unwrap(api.post(`/logistics/shipments/${trackFor!.id}/track`, { lat: Number(trk.lat), lng: Number(trk.lng), note: trk.note })),
+    onSuccess: () => { invalidate(); setTrackFor(null); setTrk({ lat: "", lng: "", note: "" }); },
+    onError: (e) => alert(apiError(e)),
+  });
+  const deliver = useMutation({
+    mutationFn: () => unwrap(api.post(`/logistics/shipments/${podFor!.id}/deliver`, pod)),
+    onSuccess: () => { invalidate(); setPodFor(null); setPod({ podReceiver: "", podNote: "" }); },
+    onError: (e) => alert(apiError(e)),
+  });
+
+  return (
+    <div>
+      <PageHeader title="Logistik & Ekspedisi" subtitle="Surat jalan · tracking GPS real-time · bukti terima (POD)" action={<Button onClick={() => { setError(""); setOpenCreate(true); }}>+ Surat Jalan</Button>} />
+
+      <Card>
+        {shipments.isLoading ? (
+          <div className="p-8 text-center text-slate-400">Memuat...</div>
+        ) : !shipments.data?.length ? (
+          <Empty msg="Belum ada pengiriman" />
+        ) : (
+          <Table head={["No. Surat Jalan", "Order", "Pelanggan", "Driver / Kendaraan", "Status", ""]}>
+            {shipments.data.map((s) => (
+              <tr key={s.id} className="hover:bg-slate-50">
+                <td className="px-4 py-3 font-medium">{s.number}</td>
+                <td className="px-4 py-3 text-slate-500">{s.salesOrder.number}</td>
+                <td className="px-4 py-3">{s.customer.name}</td>
+                <td className="px-4 py-3 text-slate-600">{s.driverName ?? "-"}<span className="text-slate-400 text-xs ml-1">{s.vehicleNo}</span></td>
+                <td className="px-4 py-3"><StatusBadge s={s.status} /></td>
+                <td className="px-4 py-3 text-right whitespace-nowrap">
+                  {s.status === "PENDING" && <Button variant="primary" onClick={() => dispatch.mutate(s.id)} disabled={dispatch.isPending}>Berangkatkan</Button>}
+                  {s.status === "IN_TRANSIT" && <>
+                    <Button variant="secondary" onClick={() => setTrackFor(s)}>+ GPS</Button>
+                    <Button variant="primary" onClick={() => setPodFor(s)}>POD</Button>
+                  </>}
+                  <Button variant="ghost" onClick={() => setDetailId(s.id)}>Detail</Button>
+                </td>
+              </tr>
+            ))}
+          </Table>
+        )}
+      </Card>
+
+      {/* Create surat jalan */}
+      {openCreate && (
+        <Modal title="Surat Jalan Baru" onClose={() => setOpenCreate(false)}>
+          <div className="space-y-3">
+            <Field label="Sales Order (sudah difaktur) *">
+              <Select value={soId} onChange={(e) => setSoId(e.target.value)}>
+                <option value="">— pilih order —</option>
+                {deliverable.data?.map((o) => <option key={o.id} value={o.id}>{o.number} — {o.customer.name}</option>)}
+              </Select>
+            </Field>
+            {!deliverable.data?.length && <p className="text-xs text-amber-600">Tidak ada order siap kirim. Konfirmasi sales order dulu di menu Penjualan.</p>}
+            <div className="grid grid-cols-2 gap-3">
+              <Field label="Nama Driver"><Input value={driver} onChange={(e) => setDriver(e.target.value)} /></Field>
+              <Field label="No. Kendaraan"><Input value={vehicle} onChange={(e) => setVehicle(e.target.value)} placeholder="B 1234 XX" /></Field>
+            </div>
+            {error && <div className="text-sm text-red-600 bg-red-50 rounded-lg px-3 py-2">{error}</div>}
+            <div className="flex justify-end gap-2">
+              <Button variant="secondary" onClick={() => setOpenCreate(false)}>Batal</Button>
+              <Button disabled={create.isPending || !soId} onClick={() => create.mutate()}>Simpan</Button>
+            </div>
+          </div>
+        </Modal>
+      )}
+
+      {/* Track GPS */}
+      {trackFor && (
+        <Modal title={`Tambah Titik GPS — ${trackFor.number}`} onClose={() => setTrackFor(null)}>
+          <div className="space-y-3">
+            <div className="grid grid-cols-2 gap-3">
+              <Field label="Latitude"><Input value={trk.lat} onChange={(e) => setTrk({ ...trk, lat: e.target.value })} placeholder="-6.2088" /></Field>
+              <Field label="Longitude"><Input value={trk.lng} onChange={(e) => setTrk({ ...trk, lng: e.target.value })} placeholder="106.8456" /></Field>
+            </div>
+            <Field label="Catatan"><Input value={trk.note} onChange={(e) => setTrk({ ...trk, note: e.target.value })} placeholder="cth: melintas Pancoran" /></Field>
+            <div className="flex justify-end gap-2">
+              <Button variant="secondary" onClick={() => setTrackFor(null)}>Batal</Button>
+              <Button disabled={track.isPending || !trk.lat || !trk.lng} onClick={() => track.mutate()}>Simpan Posisi</Button>
+            </div>
+          </div>
+        </Modal>
+      )}
+
+      {/* POD */}
+      {podFor && (
+        <Modal title={`Bukti Terima (POD) — ${podFor.number}`} onClose={() => setPodFor(null)}>
+          <div className="space-y-3">
+            <Field label="Nama Penerima *"><Input value={pod.podReceiver} onChange={(e) => setPod({ ...pod, podReceiver: e.target.value })} /></Field>
+            <Field label="Catatan"><Input value={pod.podNote} onChange={(e) => setPod({ ...pod, podNote: e.target.value })} placeholder="cth: diterima lengkap" /></Field>
+            <div className="flex justify-end gap-2">
+              <Button variant="secondary" onClick={() => setPodFor(null)}>Batal</Button>
+              <Button disabled={deliver.isPending || !pod.podReceiver} onClick={() => deliver.mutate()}>Konfirmasi Terkirim</Button>
+            </div>
+          </div>
+        </Modal>
+      )}
+
+      {/* Detail + map */}
+      {detailId && detail.data && (
+        <Modal title={`Pengiriman ${detail.data.number}`} onClose={() => setDetailId(null)}>
+          <div className="space-y-3">
+            <div className="grid grid-cols-2 gap-x-4 gap-y-1 text-sm">
+              <Info label="Pelanggan" value={detail.data.customer.name} />
+              <Info label="Order" value={detail.data.salesOrder.number} />
+              <Info label="Driver" value={detail.data.driverName ?? "-"} />
+              <Info label="Kendaraan" value={detail.data.vehicleNo ?? "-"} />
+              <Info label="Berangkat" value={detail.data.dispatchedAt ? fmtDate(detail.data.dispatchedAt) : "-"} />
+              <Info label="Terkirim" value={detail.data.deliveredAt ? fmtDate(detail.data.deliveredAt) : "-"} />
+            </div>
+
+            {detail.data.lastLat != null && detail.data.lastLng != null && (
+              <div>
+                <div className="text-xs font-medium text-slate-600 mb-1">Posisi Terakhir (GPS)</div>
+                <MiniMap lat={detail.data.lastLat} lng={detail.data.lastLng} />
+              </div>
+            )}
+
+            {!!detail.data.positions?.length && (
+              <div>
+                <div className="text-xs font-medium text-slate-600 mb-1">Riwayat Perjalanan ({detail.data.positions.length})</div>
+                <div className="space-y-1 max-h-32 overflow-y-auto text-sm">
+                  {detail.data.positions.map((p, i) => (
+                    <div key={p.id} className="flex justify-between border-b border-slate-50 py-1">
+                      <span className="text-slate-600">{i + 1}. {p.note ?? "Posisi"}</span>
+                      <span className="text-slate-400 text-xs">{p.lat.toFixed(4)}, {p.lng.toFixed(4)}</span>
+                    </div>
+                  ))}
+                </div>
+              </div>
+            )}
+
+            {detail.data.status === "DELIVERED" && (
+              <div className="bg-green-50 text-green-800 rounded-lg px-3 py-2 text-sm">
+                ✓ Diterima oleh <b>{detail.data.podReceiver}</b>{detail.data.podNote ? ` — ${detail.data.podNote}` : ""}
+              </div>
+            )}
+          </div>
+        </Modal>
+      )}
+    </div>
+  );
+}
+
+function Info({ label, value }: { label: string; value: string }) {
+  return <div><span className="text-slate-400">{label}: </span><span className="text-slate-700 font-medium">{value}</span></div>;
+}
