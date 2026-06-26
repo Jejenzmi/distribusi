@@ -14,6 +14,7 @@ Status fondasi (build awal) vs cakupan penuh quotation 008/QUO-ZMI/JUN/2026.
 | Pembelian (P2P) | ✅ | PO → terima → stok masuk + Tagihan AP + jurnal otomatis |
 | Manajemen Retur (RMA) | ✅ | Retur dari faktur → QC → nota kredit + stok masuk + jurnal balik + pengurang AR |
 | Pajak (e-Faktur/Coretax) | ✅ | NSFP, faktur keluaran/masukan, rekap SPT Masa PPN, export XML Coretax DJP |
+| Manajemen Risiko | ✅ | Credit scoring (utilisasi+tunggakan), klasifikasi risiko, enforcement limit kredit saat konfirmasi SO |
 | Keuangan | ✅ | COA, jurnal otomatis berimbang, buku besar/neraca saldo, AR/AP + pembayaran, nota kredit |
 | Dashboard & BI ringkas | ✅ | KPI penjualan, AR/AP, stok menipis, SO terbaru |
 
@@ -23,7 +24,6 @@ Status fondasi (build awal) vs cakupan penuh quotation 008/QUO-ZMI/JUN/2026.
 |-------|-----------|-------------------|
 | Gudang (WMS) lanjutan | Tinggi | Zona/Rak/Bin, putaway, picking per DO, QC penerimaan |
 | Logistik & Ekspedisi | Tinggi | Surat jalan, tracking GPS/transponder, POD, in-transit |
-| Manajemen Risiko | Sedang | Credit scoring, cek limit saat SO, aging-based scoring |
 | Manajemen Aset | Sedang | Aset tetap, depresiasi otomatis → jurnal, jadwal maintenance |
 | Legal & Kemitraan (EWS) | Sedang | EWS izin/kontrak, repositori dokumen, blokir entitas |
 | CRM & Loyalty | Sedang | Pipeline lead, poin loyalty, kampanye |

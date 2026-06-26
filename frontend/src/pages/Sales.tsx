@@ -62,6 +62,15 @@ export default function Sales() {
   }
   const subtotal = lines.reduce((s, l) => s + l.qty * l.price, 0);
   const tax = withTax ? subtotal * 0.11 : 0;
+  const total = subtotal + tax;
+
+  const credit = useQuery({
+    queryKey: ["credit-check", customerId, total],
+    queryFn: () => unwrap<{ ok: boolean; creditLimit: number; outstanding: number; available: number; afterOrder: number }>(
+      api.get("/risk/check", { params: { customerId, amount: total } }),
+    ),
+    enabled: !!customerId && open,
+  });
 
   return (
     <div>
@@ -137,8 +146,16 @@ export default function Sales() {
             <div className="bg-slate-50 rounded-lg p-3 text-sm space-y-1">
               <div className="flex justify-between"><span className="text-slate-500">Subtotal</span><span>{fmtIDR(subtotal)}</span></div>
               <div className="flex justify-between"><span className="text-slate-500">PPN</span><span>{fmtIDR(tax)}</span></div>
-              <div className="flex justify-between font-semibold"><span>Total</span><span>{fmtIDR(subtotal + tax)}</span></div>
+              <div className="flex justify-between font-semibold"><span>Total</span><span>{fmtIDR(total)}</span></div>
             </div>
+
+            {customerId && credit.data && credit.data.creditLimit > 0 && (
+              <div className={`text-sm rounded-lg px-3 py-2 ${credit.data.ok ? "bg-blue-50 text-blue-800" : "bg-red-50 text-red-700"}`}>
+                {credit.data.ok
+                  ? `✓ Dalam limit kredit. Sisa limit ${fmtIDR(credit.data.available)} (piutang berjalan ${fmtIDR(credit.data.outstanding)}).`
+                  : `⚠ Melebihi limit kredit! Sisa limit ${fmtIDR(credit.data.available)}, order ini ${fmtIDR(total)}. Konfirmasi akan ditolak.`}
+              </div>
+            )}
 
             {error && <div className="text-sm text-red-600 bg-red-50 rounded-lg px-3 py-2">{error}</div>}
             <div className="flex justify-end gap-2">

@@ -18,6 +18,7 @@ const NAV = [
   { to: "/finance/journals", label: "Jurnal & Buku Besar", icon: "📒" },
   { to: "/finance/receivables", label: "Piutang & Hutang", icon: "💰" },
   { to: "/tax", label: "Pajak (e-Faktur)", icon: "🧮" },
+  { to: "/risk", label: "Manajemen Risiko", icon: "⚖️" },
   { section: "Sistem" },
   { to: "/audit", label: "Audit Log", icon: "🔒" },
 ];

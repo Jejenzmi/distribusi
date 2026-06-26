@@ -5,6 +5,7 @@ import { ok, asyncHandler, ApiError } from "../lib/http.js";
 import { nextDocNumber } from "../lib/sequence.js";
 import { moveStock } from "../services/inventory.js";
 import { postJournal, ACC } from "../services/accounting.js";
+import { creditCheck } from "../services/risk.js";
 import { audit } from "../lib/audit.js";
 
 const router = Router();
@@ -107,6 +108,16 @@ router.post(
       });
       if (!order) throw ApiError.notFound("Sales order not found");
       if (order.status !== "DRAFT") throw ApiError.badRequest(`Order sudah ${order.status}`);
+
+      // Manajemen Risiko: tolak konfirmasi bila piutang berjalan + order ini melewati limit kredit.
+      const credit = await creditCheck(tx, order.customerId, Number(order.total));
+      if (!credit.ok) {
+        throw ApiError.badRequest(
+          `Melebihi limit kredit pelanggan. Limit Rp ${credit.creditLimit.toLocaleString("id-ID")}, ` +
+            `piutang berjalan Rp ${credit.outstanding.toLocaleString("id-ID")}, ` +
+            `sisa limit Rp ${credit.available.toLocaleString("id-ID")}.`,
+        );
+      }
 
       let cogs = 0;
       for (const it of order.items) {

@@ -15,6 +15,7 @@ import Accounts from "./pages/finance/Accounts";
 import Journals from "./pages/finance/Journals";
 import Receivables from "./pages/finance/Receivables";
 import Tax from "./pages/Tax";
+import Risk from "./pages/Risk";
 import Audit from "./pages/Audit";
 
 function Protected({ children }: { children: React.ReactNode }) {
@@ -46,6 +47,7 @@ export default function App() {
         <Route path="/finance/journals" element={<Journals />} />
         <Route path="/finance/receivables" element={<Receivables />} />
         <Route path="/tax" element={<Tax />} />
+        <Route path="/risk" element={<Risk />} />
         <Route path="/audit" element={<Audit />} />
       </Route>
       <Route path="*" element={<Navigate to="/" replace />} />
