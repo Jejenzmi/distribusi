@@ -17,6 +17,7 @@ const NAV = [
   { to: "/finance/accounts", label: "Akun (COA)", icon: "🏦" },
   { to: "/finance/journals", label: "Jurnal & Buku Besar", icon: "📒" },
   { to: "/finance/receivables", label: "Piutang & Hutang", icon: "💰" },
+  { to: "/tax", label: "Pajak (e-Faktur)", icon: "🧮" },
   { section: "Sistem" },
   { to: "/audit", label: "Audit Log", icon: "🔒" },
 ];

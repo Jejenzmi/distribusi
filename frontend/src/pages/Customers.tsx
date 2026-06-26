@@ -7,6 +7,7 @@ interface Customer {
   name: string;
   phone?: string;
   address?: string;
+  npwp?: string;
   creditLimit: string;
 }
 
@@ -28,6 +29,7 @@ export default function Customers() {
         { name: "name", label: "Nama", required: true },
         { name: "phone", label: "Telepon" },
         { name: "address", label: "Alamat" },
+        { name: "npwp", label: "NPWP" },
         { name: "creditLimit", label: "Limit Kredit", type: "number" },
       ]}
     />

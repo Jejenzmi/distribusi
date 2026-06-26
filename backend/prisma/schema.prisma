@@ -166,6 +166,7 @@ model Customer {
   phone       String?
   email       String?
   address     String?
+  npwp        String?
   creditLimit Decimal      @default(0) @db.Decimal(18, 2)
   isActive    Boolean      @default(true)
   orders      SalesOrder[]
@@ -182,6 +183,7 @@ model Vendor {
   phone     String?
   email     String?
   address   String?
+  npwp      String?
   isActive  Boolean         @default(true)
   orders    PurchaseOrder[]
   bills     Bill[]
@@ -240,6 +242,7 @@ model Invoice {
   paidAmount     Decimal  @default(0) @db.Decimal(18, 2)
   creditedAmount Decimal  @default(0) @db.Decimal(18, 2) // dikurangi nota kredit retur
   status         String   @default("UNPAID") // UNPAID | PARTIAL | PAID
+  taxInvoice     TaxInvoice?
   createdAt      DateTime @default(now())
 }
 
@@ -285,6 +288,7 @@ model Bill {
   total           Decimal       @db.Decimal(18, 2)
   paidAmount      Decimal       @default(0) @db.Decimal(18, 2)
   status          String        @default("UNPAID")
+  taxInvoice      TaxInvoice?
   createdAt       DateTime      @default(now())
 }
 
@@ -375,6 +379,37 @@ model CreditNote {
   date          DateTime    @default(now())
   total         Decimal     @db.Decimal(18, 2)
   createdAt     DateTime    @default(now())
+}
+
+// ───────────────────────── Pajak (e-Faktur / Coretax) ─────────────────────────
+enum TaxDirection {
+  OUTPUT // Faktur Pajak Keluaran (penjualan)
+  INPUT  // Faktur Pajak Masukan (pembelian)
+}
+
+model TaxInvoice {
+  id          String       @id @default(cuid())
+  nsfp        String       @unique // Nomor Seri Faktur Pajak
+  direction   TaxDirection
+  invoiceId   String?      @unique
+  invoice     Invoice?     @relation(fields: [invoiceId], references: [id])
+  billId      String?      @unique
+  bill        Bill?        @relation(fields: [billId], references: [id])
+  partnerName String
+  partnerNpwp String
+  date        DateTime     @default(now())
+  dpp         Decimal      @db.Decimal(18, 2) // Dasar Pengenaan Pajak
+  ppn         Decimal      @db.Decimal(18, 2)
+  status      String       @default("ISSUED")
+  createdAt   DateTime     @default(now())
+  @@index([direction, date])
+}
+
+model CompanyProfile {
+  id      String @id @default(cuid())
+  name    String
+  npwp    String
+  address String?
 }
 
 // ───────────────────────── Sequence helper ─────────────────────────

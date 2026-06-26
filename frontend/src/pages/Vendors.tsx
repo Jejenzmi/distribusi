@@ -6,6 +6,7 @@ interface Vendor {
   name: string;
   phone?: string;
   address?: string;
+  npwp?: string;
 }
 
 export default function Vendors() {
@@ -26,6 +27,7 @@ export default function Vendors() {
         { name: "name", label: "Nama", required: true },
         { name: "phone", label: "Telepon" },
         { name: "address", label: "Alamat" },
+        { name: "npwp", label: "NPWP" },
       ]}
     />
   );

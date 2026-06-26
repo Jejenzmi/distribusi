@@ -123,11 +123,19 @@ async function main() {
     });
   }
 
+  // Company profile (PKP — Pengusaha Kena Pajak penerbit faktur)
+  const existingCompany = await prisma.companyProfile.findFirst();
+  if (!existingCompany) {
+    await prisma.companyProfile.create({
+      data: { name: "PT Distriversa Buanamas", npwp: "01.234.567.8-901.000", address: "Jl. Rawaterate 1 No. 6, Pulogadung, Jakarta Timur 13920" },
+    });
+  }
+
   // Customers + Vendors
-  await prisma.customer.upsert({ where: { code: "CUST-001" }, create: { code: "CUST-001", name: "Toko Sumber Rejeki", phone: "0812345678", address: "Bekasi", creditLimit: 50000000 }, update: {} });
-  await prisma.customer.upsert({ where: { code: "CUST-002" }, create: { code: "CUST-002", name: "Apotek Sehat Sentosa", phone: "0898765432", address: "Jakarta", creditLimit: 30000000 }, update: {} });
-  await prisma.vendor.upsert({ where: { code: "VEN-001" }, create: { code: "VEN-001", name: "PT Distriversa Buanamas", phone: "0211234567", address: "Pulogadung" }, update: {} });
-  await prisma.vendor.upsert({ where: { code: "VEN-002" }, create: { code: "VEN-002", name: "CV Mitra Pasokan", phone: "0227654321", address: "Bandung" }, update: {} });
+  await prisma.customer.upsert({ where: { code: "CUST-001" }, create: { code: "CUST-001", name: "Toko Sumber Rejeki", phone: "0812345678", address: "Bekasi", npwp: "02.345.678.9-012.000", creditLimit: 50000000 }, update: { npwp: "02.345.678.9-012.000" } });
+  await prisma.customer.upsert({ where: { code: "CUST-002" }, create: { code: "CUST-002", name: "Apotek Sehat Sentosa", phone: "0898765432", address: "Jakarta", npwp: "03.456.789.0-123.000", creditLimit: 30000000 }, update: { npwp: "03.456.789.0-123.000" } });
+  await prisma.vendor.upsert({ where: { code: "VEN-001" }, create: { code: "VEN-001", name: "PT Inti Pangan Sejahtera", phone: "0211234567", address: "Pulogadung", npwp: "04.567.890.1-234.000" }, update: { npwp: "04.567.890.1-234.000" } });
+  await prisma.vendor.upsert({ where: { code: "VEN-002" }, create: { code: "VEN-002", name: "CV Mitra Pasokan", phone: "0227654321", address: "Bandung", npwp: "05.678.901.2-345.000" }, update: { npwp: "05.678.901.2-345.000" } });
 
   console.log("Seed selesai. Login: admin/admin123 atau staff/staff123");
 }
