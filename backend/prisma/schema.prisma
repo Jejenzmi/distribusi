@@ -206,6 +206,8 @@ model SalesOrder {
   number      String           @unique
   customerId  String
   customer    Customer         @relation(fields: [customerId], references: [id])
+  salesmanId  String?
+  salesman    Salesman?        @relation(fields: [salesmanId], references: [id])
   warehouseId String
   date        DateTime         @default(now())
   status      DocStatus        @default(DRAFT)
@@ -382,6 +384,44 @@ model CreditNote {
   date          DateTime    @default(now())
   total         Decimal     @db.Decimal(18, 2)
   createdAt     DateTime    @default(now())
+}
+
+// ───────────────────────── SFA & Salesman ─────────────────────────
+model Salesman {
+  id             String        @id @default(cuid())
+  code           String        @unique
+  name           String
+  phone          String?
+  area           String?
+  commissionRate Decimal       @default(0) @db.Decimal(5, 4) // fraksi, mis. 0.0200 = 2%
+  isActive       Boolean       @default(true)
+  orders         SalesOrder[]
+  targets        SalesTarget[]
+  visits         SalesVisit[]
+  createdAt      DateTime      @default(now())
+}
+
+model SalesTarget {
+  id           String   @id @default(cuid())
+  salesmanId   String
+  salesman     Salesman @relation(fields: [salesmanId], references: [id], onDelete: Cascade)
+  period       String   // YYYY-MM
+  targetAmount Decimal  @db.Decimal(18, 2)
+  @@unique([salesmanId, period])
+}
+
+model SalesVisit {
+  id           String   @id @default(cuid())
+  salesmanId   String
+  salesman     Salesman @relation(fields: [salesmanId], references: [id], onDelete: Cascade)
+  customerId   String?
+  customerName String?
+  purpose      String   // KANVASING | TAKING_ORDER | COLLECTION | SURVEY
+  result       String?
+  note         String?
+  lat          Float?
+  lng          Float?
+  checkInAt    DateTime @default(now())
 }
 
 // ───────────────────────── CRM & Loyalty ─────────────────────────

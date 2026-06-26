@@ -20,6 +20,7 @@ const itemSchema = z.object({
 const createSchema = z.object({
   customerId: z.string().min(1),
   warehouseId: z.string().min(1),
+  salesmanId: z.string().optional(),
   note: z.string().optional(),
   withTax: z.boolean().default(true),
   items: z.array(itemSchema).min(1),
@@ -68,6 +69,7 @@ router.post(
         data: {
           number,
           customerId: input.customerId,
+          salesmanId: input.salesmanId,
           warehouseId: input.warehouseId,
           note: input.note,
           subtotal,

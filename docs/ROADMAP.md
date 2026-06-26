@@ -15,6 +15,7 @@ Status fondasi (build awal) vs cakupan penuh quotation 008/QUO-ZMI/JUN/2026.
 | Manajemen Retur (RMA) | ✅ | Retur dari faktur → QC → nota kredit + stok masuk + jurnal balik + pengurang AR |
 | Logistik & Ekspedisi | ✅ | Surat jalan dari SO → dispatch → tracking GPS (peta OSM) → POD bukti terima |
 | CRM & Loyalty | ✅ | Pipeline lead (NEW→WON/LOST), konversi lead→pelanggan, poin loyalty otomatis saat penjualan + redeem + tier |
+| SFA & Salesman | ✅ | Master salesman, target bulanan, kunjungan/check-in, performance realisasi vs target + komisi (atribusi SO ke salesman) |
 | Pajak (e-Faktur/Coretax) | ✅ | NSFP, faktur keluaran/masukan, rekap SPT Masa PPN, export XML Coretax DJP |
 | Manajemen Risiko | ✅ | Credit scoring (utilisasi+tunggakan), klasifikasi risiko, enforcement limit kredit saat konfirmasi SO |
 | Manajemen Aset | ✅ | Aset tetap, penyusutan garis lurus otomatis → jurnal, jadwal perawatan, pelepasan aset |
@@ -27,7 +28,6 @@ Status fondasi (build awal) vs cakupan penuh quotation 008/QUO-ZMI/JUN/2026.
 |-------|-----------|-------------------|
 | Gudang (WMS) lanjutan | Tinggi | Zona/Rak/Bin, putaway, picking per DO, QC penerimaan |
 | Legal & Kemitraan (EWS) | Sedang | EWS izin/kontrak, repositori dokumen, blokir entitas |
-| SFA & Salesman | Sedang | Route plan, check-in GPS, taking order, target & komisi |
 | Portal Mitra | Rendah | Self-service supplier & pelanggan |
 | Laporan & BI lengkap | Rendah | Data warehouse, forecasting, export PDF/Excel terjadwal |
 | **Mobile App (Flutter)** | Tinggi | App lapangan: SFA, approval, dashboard, tracking |

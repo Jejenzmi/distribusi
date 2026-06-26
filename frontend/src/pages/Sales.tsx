@@ -20,18 +20,20 @@ export default function Sales() {
   const [open, setOpen] = useState(false);
   const [customerId, setCustomerId] = useState("");
   const [warehouseId, setWarehouseId] = useState("");
+  const [salesmanId, setSalesmanId] = useState("");
   const [withTax, setWithTax] = useState(true);
   const [lines, setLines] = useState<Line[]>([{ productId: "", qty: 1, price: 0 }]);
   const [error, setError] = useState("");
 
   const customers = useOptions("/master/customers", "customers", (c) => ({ value: c.id, label: c.name }));
   const warehouses = useOptions("/master/warehouses", "warehouses", (w) => ({ value: w.id, label: w.name }));
+  const salesmen = useOptions("/sfa/salesmen", "salesmen", (s) => ({ value: s.id, label: `${s.code} — ${s.name}` }));
   const products = useQuery({ queryKey: ["products", "options"], queryFn: () => unwrap<any[]>(api.get("/master/products", { params: { pageSize: 200 } })) });
 
   const orders = useQuery({ queryKey: ["sales-orders"], queryFn: () => unwrap<Order[]>(api.get("/sales/orders")) });
 
   const create = useMutation({
-    mutationFn: () => unwrap(api.post("/sales/orders", { customerId, warehouseId, withTax, items: lines.filter((l) => l.productId && l.qty > 0) })),
+    mutationFn: () => unwrap(api.post("/sales/orders", { customerId, warehouseId, salesmanId: salesmanId || undefined, withTax, items: lines.filter((l) => l.productId && l.qty > 0) })),
     onSuccess: () => {
       qc.invalidateQueries({ queryKey: ["sales-orders"] });
       setOpen(false);
@@ -51,7 +53,7 @@ export default function Sales() {
   });
 
   function reset() {
-    setCustomerId(""); setWarehouseId(""); setLines([{ productId: "", qty: 1, price: 0 }]); setError(""); setWithTax(true);
+    setCustomerId(""); setWarehouseId(""); setSalesmanId(""); setLines([{ productId: "", qty: 1, price: 0 }]); setError(""); setWithTax(true);
   }
   function setLine(i: number, patch: Partial<Line>) {
     setLines(lines.map((l, idx) => (idx === i ? { ...l, ...patch } : l)));
@@ -122,6 +124,13 @@ export default function Sales() {
                 </Select>
               </Field>
             </div>
+
+            <Field label="Salesman (opsional)">
+              <Select value={salesmanId} onChange={(e) => setSalesmanId(e.target.value)}>
+                <option value="">— tanpa salesman —</option>
+                {salesmen.map((s) => <option key={s.value} value={s.value}>{s.label}</option>)}
+              </Select>
+            </Field>
 
             <div className="space-y-2">
               <div className="text-xs font-medium text-slate-600">Item</div>

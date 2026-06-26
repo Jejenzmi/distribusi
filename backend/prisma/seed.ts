@@ -169,6 +169,25 @@ async function main() {
     });
   }
 
+  // Sample salesmen + target bulan berjalan
+  const sm1 = await prisma.salesman.upsert({
+    where: { code: "SLS-001" },
+    create: { code: "SLS-001", name: "Andi Wijaya", phone: "0821111000", area: "Jakarta Timur", commissionRate: 0.025 },
+    update: {},
+  });
+  const sm2 = await prisma.salesman.upsert({
+    where: { code: "SLS-002" },
+    create: { code: "SLS-002", name: "Siti Nurhaliza", phone: "0822222000", area: "Bekasi", commissionRate: 0.02 },
+    update: {},
+  });
+  for (const [sm, target] of [[sm1, 100000000], [sm2, 75000000]] as const) {
+    await prisma.salesTarget.upsert({
+      where: { salesmanId_period: { salesmanId: sm.id, period: "2026-06" } },
+      create: { salesmanId: sm.id, period: "2026-06", targetAmount: target },
+      update: {},
+    });
+  }
+
   console.log("Seed selesai. Login: admin/admin123 atau staff/staff123");
 }
 
