@@ -28,7 +28,8 @@ export default function Customers() {
         { name: "code", label: "Kode", required: true, editable: false },
         { name: "name", label: "Nama", required: true },
         { name: "phone", label: "Telepon" },
-        { name: "address", label: "Alamat" },
+        { name: "region", label: "Wilayah (Provinsi → Desa)", type: "address" },
+        { name: "address", label: "Alamat Detail (jalan, no, RT/RW)" },
         { name: "npwp", label: "NPWP" },
         { name: "creditLimit", label: "Limit Kredit", type: "number" },
       ]}

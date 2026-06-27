@@ -2,15 +2,18 @@ import { useState } from "react";
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { api, unwrap, apiError } from "../lib/api";
 import { Button, Card, Empty, Field, Input, Modal, PageHeader, Select, Table } from "./ui";
+import { AddressPicker } from "./AddressPicker";
+
+const REGION_KEYS = ["provinceCode", "regencyCode", "districtCode", "villageCode"] as const;
 
 export interface FieldDef {
   name: string;
   label: string;
-  type?: "text" | "number" | "select";
+  type?: "text" | "number" | "select" | "checkbox" | "address";
   required?: boolean;
   options?: { value: string; label: string }[];
   editable?: boolean; // default true; false = only on create
-  defaultValue?: string | number;
+  defaultValue?: string | number | boolean;
 }
 
 export interface ColumnDef<T> {
@@ -66,7 +69,11 @@ export function CrudPage<T extends { id: string }>({
 
   function openCreate() {
     const init: Record<string, any> = {};
-    fields.forEach((f) => (init[f.name] = f.defaultValue ?? ""));
+    fields.forEach((f) => {
+      if (f.type === "address") REGION_KEYS.forEach((k) => (init[k] = ""));
+      else if (f.type === "checkbox") init[f.name] = f.defaultValue ?? false;
+      else init[f.name] = f.defaultValue ?? "";
+    });
     setForm(init);
     setEditing(null);
     setError("");
@@ -75,7 +82,10 @@ export function CrudPage<T extends { id: string }>({
 
   function openEdit(row: T) {
     const init: Record<string, any> = {};
-    fields.forEach((f) => (init[f.name] = (row as any)[f.name] ?? ""));
+    fields.forEach((f) => {
+      if (f.type === "address") REGION_KEYS.forEach((k) => (init[k] = (row as any)[k] ?? ""));
+      else init[f.name] = (row as any)[f.name] ?? (f.type === "checkbox" ? false : "");
+    });
     setForm(init);
     setEditing(row);
     setError("");
@@ -87,6 +97,14 @@ export function CrudPage<T extends { id: string }>({
     const payload: Record<string, any> = {};
     fields.forEach((f) => {
       if (editing && f.editable === false) return;
+      if (f.type === "address") {
+        REGION_KEYS.forEach((k) => (payload[k] = form[k] || null));
+        return;
+      }
+      if (f.type === "checkbox") {
+        payload[f.name] = !!form[f.name];
+        return;
+      }
       let v = form[f.name];
       if (v === "" && !f.required) return;
       if (f.type === "number") v = Number(v);
@@ -135,6 +153,24 @@ export function CrudPage<T extends { id: string }>({
           <form onSubmit={submit} className="space-y-3">
             {fields.map((f) => {
               const disabled = !!editing && f.editable === false;
+              if (f.type === "address") {
+                return (
+                  <Field key={f.name} label={f.label}>
+                    <AddressPicker
+                      value={{ provinceCode: form.provinceCode, regencyCode: form.regencyCode, districtCode: form.districtCode, villageCode: form.villageCode }}
+                      onChange={(patch) => setForm({ ...form, ...patch })}
+                    />
+                  </Field>
+                );
+              }
+              if (f.type === "checkbox") {
+                return (
+                  <label key={f.name} className="flex items-center gap-2 cursor-pointer py-1">
+                    <input type="checkbox" checked={!!form[f.name]} disabled={disabled} onChange={(e) => setForm({ ...form, [f.name]: e.target.checked })} className="w-4 h-4 rounded" />
+                    <span className="text-sm text-slate-700">{f.label}</span>
+                  </label>
+                );
+              }
               return (
                 <Field key={f.name} label={f.label + (f.required ? " *" : "")}>
                   {f.type === "select" ? (

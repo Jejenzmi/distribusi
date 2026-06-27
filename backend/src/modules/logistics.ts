@@ -179,6 +179,34 @@ router.post(
   }),
 );
 
+// ── Lunasi biaya angkut ke transporter (forwarder) ──
+//   Dr Hutang Usaha (2-1000)
+//     Cr Kas (1-1000)
+router.post(
+  "/shipments/:id/pay-freight",
+  asyncHandler(async (req, res) => {
+    const ship = await prisma.shipment.findUnique({ where: { id: req.params.id } });
+    if (!ship) throw ApiError.notFound("Pengiriman tidak ditemukan");
+    if (ship.carrierType !== "VENDOR" || Number(ship.shippingCost) <= 0) throw ApiError.badRequest("Tidak ada biaya angkut untuk dilunasi");
+    if (ship.freightPaid) throw ApiError.badRequest("Biaya angkut sudah dilunasi");
+
+    const updated = await prisma.$transaction(async (tx) => {
+      await postJournal(tx, {
+        memo: `Pelunasan ongkir ${ship.number} ke ${ship.carrierName ?? "transporter"}`,
+        refType: "SHIP_FREIGHT_PAY",
+        refId: ship.id,
+        lines: [
+          { accountCode: ACC.AP, debit: Number(ship.shippingCost) },
+          { accountCode: ACC.CASH, credit: Number(ship.shippingCost) },
+        ],
+      });
+      return tx.shipment.update({ where: { id: ship.id }, data: { freightPaid: true, freightPaidAt: new Date() } });
+    });
+    await audit({ userId: req.user?.sub, action: "PAY_FREIGHT", entity: "Shipment", entityId: ship.id, ip: req.ip });
+    ok(res, updated);
+  }),
+);
+
 // ── Track: tambah titik posisi GPS (simulasi transponder) ──
 const trackSchema = z.object({ lat: z.coerce.number(), lng: z.coerce.number(), note: z.string().optional() });
 router.post(

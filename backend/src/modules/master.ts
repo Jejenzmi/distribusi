@@ -8,6 +8,14 @@ const router = Router();
 
 const dec = z.coerce.number().nonnegative();
 
+// Kode wilayah (dari master Region) — dipakai Customer & Vendor.
+const regionFields = {
+  provinceCode: z.string().nullable().optional(),
+  regencyCode: z.string().nullable().optional(),
+  districtCode: z.string().nullable().optional(),
+  villageCode: z.string().nullable().optional(),
+};
+
 // ── Konversi satuan berjenjang per produk ──
 router.get(
   "/products/:id/uoms",
@@ -122,6 +130,7 @@ router.use(
       address: z.string().optional(),
       npwp: z.string().optional(),
       creditLimit: dec.optional(),
+      ...regionFields,
     }),
     updateSchema: z.object({
       name: z.string().min(1).optional(),
@@ -131,7 +140,17 @@ router.use(
       npwp: z.string().optional(),
       creditLimit: dec.optional(),
       isActive: z.boolean().optional(),
+      ...regionFields,
     }),
+  }),
+);
+
+// ── Transporter (vendor berjenis forwarder/angkutan) untuk pilihan Logistik ──
+router.get(
+  "/transporters",
+  asyncHandler(async (_req, res) => {
+    const rows = await prisma.vendor.findMany({ where: { isTransporter: true, isActive: true }, orderBy: { name: "asc" } });
+    ok(res, rows);
   }),
 );
 
@@ -149,6 +168,8 @@ router.use(
       email: z.string().email().optional().or(z.literal("")),
       address: z.string().optional(),
       npwp: z.string().optional(),
+      isTransporter: z.boolean().optional(),
+      ...regionFields,
     }),
     updateSchema: z.object({
       name: z.string().min(1).optional(),
@@ -157,6 +178,8 @@ router.use(
       address: z.string().optional(),
       npwp: z.string().optional(),
       isActive: z.boolean().optional(),
+      isTransporter: z.boolean().optional(),
+      ...regionFields,
     }),
   }),
 );

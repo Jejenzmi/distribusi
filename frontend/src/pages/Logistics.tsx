@@ -22,6 +22,7 @@ interface Shipment {
   carrierName?: string;
   trackingNo?: string;
   shippingCost?: string;
+  freightPaid?: boolean;
   customer: { name: string };
   salesOrder: { number: string };
   positions?: Position[];
@@ -86,7 +87,13 @@ export default function Logistics() {
   }
 
   const summary = useQuery({ queryKey: ["logistics-summary"], queryFn: () => unwrap<any>(api.get("/logistics/summary")) });
-  const vendors = useQuery({ queryKey: ["vendors"], queryFn: () => unwrap<any[]>(api.get("/master/vendors")), enabled: openCreate });
+  const transporters = useQuery({ queryKey: ["transporters"], queryFn: () => unwrap<any[]>(api.get("/master/transporters")), enabled: openCreate });
+
+  const payFreight = useMutation({
+    mutationFn: (id: string) => unwrap(api.post(`/logistics/shipments/${id}/pay-freight`, {})),
+    onSuccess: () => { invalidate(); qc.invalidateQueries({ queryKey: ["logistics-summary"] }); },
+    onError: (e) => alert(apiError(e)),
+  });
 
   const create = useMutation({
     mutationFn: () => unwrap(api.post("/logistics/shipments", {
@@ -169,7 +176,8 @@ export default function Logistics() {
                   {s.carrierType === "VENDOR" ? (
                     <div>
                       <span className="inline-flex items-center px-2 py-0.5 rounded-full text-[11px] font-bold bg-purple-100 text-purple-700">🏭 Forwarder</span>
-                      <div className="text-xs mt-0.5">{s.carrierName}{s.vehicleNo ? ` · ${s.vehicleNo}` : ""}{s.trackingNo ? ` · ${s.trackingNo}` : ""}{Number(s.shippingCost) > 0 ? ` · ${fmtIDR(s.shippingCost!)}` : ""}</div>
+                      <div className="text-xs mt-0.5">{s.carrierName}{s.vehicleNo ? ` · ${s.vehicleNo}` : ""}{s.trackingNo ? ` · ${s.trackingNo}` : ""}</div>
+                      {Number(s.shippingCost) > 0 && <div className="text-xs mt-0.5">{fmtIDR(s.shippingCost!)} {s.freightPaid ? <span className="text-green-600 font-semibold">· Lunas ✓</span> : <span className="text-amber-600 font-semibold">· Belum lunas</span>}</div>}
                     </div>
                   ) : (
                     <div>
@@ -185,6 +193,9 @@ export default function Logistics() {
                     <Button variant="secondary" onClick={() => setTrackFor(s)}>+ GPS</Button>
                     <Button variant="primary" onClick={() => setPodFor(s)}>POD</Button>
                   </>}
+                  {s.carrierType === "VENDOR" && Number(s.shippingCost) > 0 && !s.freightPaid && (
+                    <Button variant="secondary" onClick={() => { if (confirm(`Lunasi biaya angkut ${fmtIDR(s.shippingCost!)} ke ${s.carrierName}?`)) payFreight.mutate(s.id); }} disabled={payFreight.isPending}>💵 Lunasi Ongkir</Button>
+                  )}
                   <Button variant="secondary" onClick={() => cetak(s.id)}>🖨️ Cetak</Button>
                   <Button variant="ghost" onClick={() => setDetailId(s.id)}>Detail</Button>
                 </td>
@@ -225,9 +236,9 @@ export default function Logistics() {
               <Field label="Forwarder / Transporter (dari master Vendor) *">
                 <Select value={carrierVendorId} onChange={(e) => setCarrierVendorId(e.target.value)}>
                   <option value="">— pilih transporter —</option>
-                  {vendors.data?.map((v) => <option key={v.id} value={v.id}>{v.name}</option>)}
+                  {transporters.data?.map((v) => <option key={v.id} value={v.id}>{v.name}</option>)}
                 </Select>
-                <p className="text-[11px] text-slate-400 mt-1">Belum terdaftar? Tambahkan dulu di menu Vendor.</p>
+                <p className="text-[11px] text-slate-400 mt-1">{transporters.data && !transporters.data.length ? "Belum ada transporter. Tambah Vendor & centang \"Transporter\"." : "Hanya menampilkan vendor berjenis Transporter."}</p>
               </Field>
             )}
 

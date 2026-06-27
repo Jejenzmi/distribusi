@@ -218,6 +218,10 @@ model Customer {
   email       String?
   address     String?
   npwp        String?
+  provinceCode String?
+  regencyCode  String?
+  districtCode String?
+  villageCode  String?
   channel     String?      // segmen outlet: SUPERMARKET|MINIMARKET|PASAR|APOTEK|TOKO_OBAT|SALON|RUMAH_SAKIT|KLINIK
   branchId    String?      // cabang yang melayani outlet ini
   branch      Branch?      @relation(fields: [branchId], references: [id])
@@ -240,6 +244,11 @@ model Vendor {
   email     String?
   address   String?
   npwp      String?
+  provinceCode String?
+  regencyCode  String?
+  districtCode String?
+  villageCode  String?
+  isTransporter Boolean      @default(false) // true = perusahaan forwarder/angkutan (muncul di pilihan Logistik)
   isActive  Boolean         @default(true)
   orders    PurchaseOrder[]
   bills     Bill[]
@@ -716,8 +725,10 @@ model Shipment {
   carrierType   String             @default("INTERNAL") // INTERNAL (armada sendiri) | VENDOR (ekspedisi/3PL)
   carrierVendorId String?          // vendor ekspedisi (jika VENDOR)
   carrierName   String?            // nama ekspedisi (mis. JNE/J&T) atau bebas
-  trackingNo    String?            // no resi / AWB (jika VENDOR)
-  shippingCost  Decimal            @default(0) @db.Decimal(18, 2) // ongkir (dibebankan jika VENDOR)
+  trackingNo    String?            // no SPK / manifest (jika VENDOR)
+  shippingCost  Decimal            @default(0) @db.Decimal(18, 2) // biaya angkut (dibebankan jika VENDOR)
+  freightPaid   Boolean            @default(false) // biaya angkut ke transporter sudah dilunasi?
+  freightPaidAt DateTime?
   driverName    String?
   vehicleNo     String?
   status        ShipmentStatus     @default(PENDING)
@@ -772,6 +783,16 @@ model CompanyProfile {
   name    String
   npwp    String
   address String?
+}
+
+// ───────────────────────── Master Wilayah Indonesia (dari API, disimpan di DB) ─────────────────────────
+// Satu tabel berjenjang: level 1=Provinsi, 2=Kab/Kota, 3=Kecamatan, 4=Desa/Kelurahan.
+model Region {
+  code       String  @id // kode wilayah (mis. 11, 1101, 110101, 1101012001)
+  name       String
+  level      Int // 1..4
+  parentCode String?
+  @@index([level, parentCode])
 }
 
 // ───────────────────────── Pengaturan Aplikasi (singleton) ─────────────────────────
