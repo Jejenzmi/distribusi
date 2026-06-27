@@ -4,6 +4,8 @@ import { prisma } from "../lib/prisma.js";
 import { ok, asyncHandler, ApiError } from "../lib/http.js";
 import { nextDocNumber } from "../lib/sequence.js";
 import { moveStock } from "../services/inventory.js";
+import { consumeCost } from "../services/valuation.js";
+import { getSettings } from "../lib/settings.js";
 import { postJournal, ACC } from "../services/accounting.js";
 import { audit } from "../lib/audit.js";
 
@@ -101,6 +103,7 @@ router.post(
       if (!ret) throw ApiError.notFound("Retur tidak ditemukan");
       if (ret.status !== "DRAFT") throw ApiError.badRequest(`Retur sudah ${ret.status}`);
 
+      const method = (await getSettings()).inventoryMethod as "FIFO" | "LIFO" | "AVERAGE";
       for (const it of ret.items) {
         await moveStock(tx, {
           productId: it.productId,
@@ -111,6 +114,9 @@ router.post(
           refId: ret.id,
           note: `Retur ke vendor ${ret.number}`,
         });
+        // Kurangi lapisan biaya (barang keluar ke vendor) agar valuasi tetap konsisten.
+        const prod = await tx.product.findUnique({ where: { id: it.productId } });
+        await consumeCost(tx, { productId: it.productId, warehouseId: ret.warehouseId, qty: Number(it.qty), method, fallbackUnitCost: Number(prod?.costPrice ?? it.price) });
       }
 
       const dnNumber = await nextDocNumber(tx, "DN-2026", "DN");

@@ -777,9 +777,25 @@ model AppSetting {
   phone       String   @default("")
   email       String   @default("")
   ppnRate         Decimal  @default(0.11) @db.Decimal(5, 4) // tarif PPN, mis. 0.11 = 11%
-  inventoryMethod String   @default("AVERAGE") // AVERAGE (rata-rata bergerak) | LAST (harga beli terakhir)
+  inventoryMethod String   @default("AVERAGE") // FIFO | LIFO | AVERAGE (rata-rata bergerak)
   sopText         String   @default("") @db.Text // SOP & kebijakan operasional
   updatedAt       DateTime @updatedAt @default(now())
+}
+
+// ───────────────────────── Lapisan Biaya Persediaan (FIFO/LIFO/Average) ─────────────────────────
+// Tiap penerimaan stok (IN) membuat satu layer. Penjualan/keluar (OUT) mengonsumsi
+// layer sesuai metode: FIFO=urutan masuk, LIFO=kebalikan, AVERAGE=rata-rata tertimbang.
+model CostLayer {
+  id           String   @id @default(cuid())
+  seq          Int      @default(autoincrement()) // urutan kronologis (FIFO asc / LIFO desc)
+  productId    String
+  warehouseId  String
+  unitCost     Decimal  @db.Decimal(18, 2)
+  qtyRemaining Decimal  @db.Decimal(18, 4)
+  refType      String? // PO | RMA | TF | OPENING
+  refId        String?
+  createdAt    DateTime @default(now())
+  @@index([productId, warehouseId, seq])
 }
 
 // ───────────────────────── Notifikasi (realtime) ─────────────────────────

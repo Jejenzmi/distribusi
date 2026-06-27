@@ -21,7 +21,7 @@ const schema = z.object({
   phone: z.string().default(""),
   email: z.string().default(""),
   ppnRate: z.coerce.number().min(0).max(1), // 0.11 = 11%
-  inventoryMethod: z.enum(["AVERAGE", "LAST"]).default("AVERAGE"),
+  inventoryMethod: z.enum(["FIFO", "LIFO", "AVERAGE"]).default("AVERAGE"),
   sopText: z.string().default(""),
 });
 

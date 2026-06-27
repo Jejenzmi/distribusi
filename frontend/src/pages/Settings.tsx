@@ -6,7 +6,7 @@ import { useAuth } from "../store/auth";
 
 interface Settings {
   companyName: string; npwp: string; address: string; phone: string; email: string;
-  ppnRate: number; inventoryMethod: "AVERAGE" | "LAST"; sopText: string;
+  ppnRate: number; inventoryMethod: "FIFO" | "LIFO" | "AVERAGE"; sopText: string;
 }
 
 const EMPTY: Settings = { companyName: "", npwp: "", address: "", phone: "", email: "", ppnRate: 0.11, inventoryMethod: "AVERAGE", sopText: "" };
@@ -81,11 +81,12 @@ export default function SettingsPage() {
                 <select value={form.inventoryMethod} disabled={ro}
                   onChange={(e) => set("inventoryMethod", e.target.value)}
                   className="w-full px-3 py-2.5 rounded-xl border-2 border-slate-200 text-sm bg-white focus:outline-none focus:ring-4 focus:ring-teal-500/10 focus:border-teal-500 transition disabled:bg-slate-50">
-                  <option value="AVERAGE">Rata-rata Bergerak (Moving Average) — disarankan</option>
-                  <option value="LAST">Harga Beli Terakhir (Standard/Last)</option>
+                  <option value="AVERAGE">AVERAGE — Rata-rata Bergerak (disarankan, sesuai PSAK)</option>
+                  <option value="FIFO">FIFO — Masuk Pertama Keluar Pertama (sesuai PSAK)</option>
+                  <option value="LIFO">LIFO — Masuk Terakhir Keluar Pertama</option>
                 </select>
               </Field>
-              <p className="text-xs text-slate-500 mt-2">Dipakai saat penerimaan barang untuk menghitung harga pokok (HPP) yang akan membebani penjualan. <b>{form.inventoryMethod === "AVERAGE" ? "Rata-rata tertimbang dari stok lama + penerimaan baru." : "Harga pokok = harga pembelian terakhir."}</b></p>
+              <p className="text-xs text-slate-500 mt-2">Menentukan harga pokok (HPP) yang dibebankan saat penjualan, dari <b>lapisan biaya</b> tiap penerimaan barang. {form.inventoryMethod === "AVERAGE" ? "Rata-rata tertimbang stok berjalan." : form.inventoryMethod === "FIFO" ? "Stok lama (harga lama) keluar lebih dulu." : "Stok terbaru (harga baru) keluar lebih dulu — catatan: LIFO tidak diakui PSAK untuk laporan keuangan."}</p>
             </div>
           </Card>
 

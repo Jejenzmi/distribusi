@@ -4,6 +4,7 @@ import { prisma } from "../lib/prisma.js";
 import { ok, asyncHandler, ApiError } from "../lib/http.js";
 import { nextDocNumber } from "../lib/sequence.js";
 import { moveStock } from "../services/inventory.js";
+import { addCostLayer } from "../services/valuation.js";
 import { postJournal, ACC } from "../services/accounting.js";
 import { factorToBase } from "../lib/uom.js";
 import { audit } from "../lib/audit.js";
@@ -132,7 +133,10 @@ router.post(
           refId: ret.id,
           note: `Retur ${ret.number}`,
         });
-        cogs += Number(it.qty) * Number(it.product.costPrice);
+        const unitCost = Number(it.product.costPrice);
+        // Barang kembali → buat lapisan biaya baru senilai harga pokok berjalan.
+        await addCostLayer(tx, { productId: it.productId, warehouseId: ret.warehouseId, qty: Number(it.qty), unitCost, refType: "RMA", refId: ret.id });
+        cogs += Number(it.qty) * unitCost;
       }
 
       const cnNumber = await nextDocNumber(tx, "CN-2026", "CN");

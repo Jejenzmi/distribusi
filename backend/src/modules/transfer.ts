@@ -4,6 +4,8 @@ import { prisma } from "../lib/prisma.js";
 import { ok, asyncHandler, ApiError } from "../lib/http.js";
 import { nextDocNumber } from "../lib/sequence.js";
 import { moveStock } from "../services/inventory.js";
+import { addCostLayer, consumeCost } from "../services/valuation.js";
+import { getSettings } from "../lib/settings.js";
 import { postJournal, ACC } from "../services/accounting.js";
 import { factorToBase } from "../lib/uom.js";
 import { notify } from "../services/notify.js";
@@ -128,6 +130,7 @@ router.post(
       if (!t) throw ApiError.notFound("Transfer tidak ditemukan");
       if (t.status !== "APPROVED") throw ApiError.badRequest("Harus disetujui dulu sebelum dikirim");
 
+      const method = (await getSettings()).inventoryMethod as "FIFO" | "LIFO" | "AVERAGE";
       for (const it of t.items) {
         await moveStock(tx, {
           productId: it.productId,
@@ -138,6 +141,8 @@ router.post(
           refId: t.id,
           note: `Kirim transfer ${t.number}`,
         });
+        // Konsumsi lapisan biaya di gudang asal (barang keluar dari sumber).
+        await consumeCost(tx, { productId: it.productId, warehouseId: t.fromWarehouseId, qty: Number(it.qty), method, fallbackUnitCost: Number(it.cost) });
       }
       await postJournal(tx, {
         memo: `Pengiriman transfer ${t.number} (barang dalam perjalanan)`,
@@ -180,6 +185,8 @@ router.post(
           refId: t.id,
           note: `Terima transfer ${t.number}`,
         });
+        // Buat lapisan biaya di gudang tujuan senilai harga pokok transfer.
+        await addCostLayer(tx, { productId: it.productId, warehouseId: t.toWarehouseId, qty: Number(it.qty), unitCost: Number(it.cost), refType: "TF", refId: t.id });
       }
       await postJournal(tx, {
         memo: `Penerimaan transfer ${t.number} di cabang`,

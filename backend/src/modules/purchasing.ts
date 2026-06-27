@@ -7,7 +7,8 @@ import { moveStock } from "../services/inventory.js";
 import { postJournal, ACC } from "../services/accounting.js";
 import { factorToBase } from "../lib/uom.js";
 import { notify } from "../services/notify.js";
-import { getPpnRate, getSettings } from "../lib/settings.js";
+import { getPpnRate } from "../lib/settings.js";
+import { addCostLayer } from "../services/valuation.js";
 import { audit } from "../lib/audit.js";
 
 const router = Router();
@@ -104,18 +105,16 @@ router.post(
       if (!order) throw ApiError.notFound("Purchase order not found");
       if (order.status !== "DRAFT") throw ApiError.badRequest(`Order sudah ${order.status}`);
 
-      const method = (await getSettings()).inventoryMethod; // AVERAGE | LAST
       for (const it of order.items) {
         const qty = Number(it.qty);
-        // Tentukan harga pokok baru SEBELUM stok bertambah.
-        let newCost = Number(it.price); // LAST = harga beli terakhir
-        if (method === "AVERAGE") {
-          const agg = await tx.stockBalance.aggregate({ _sum: { qty: true }, where: { productId: it.productId } });
-          const oldQty = Number(agg._sum.qty ?? 0);
-          const prod = await tx.product.findUnique({ where: { id: it.productId } });
-          const oldCost = Number(prod?.costPrice ?? 0);
-          newCost = oldQty + qty > 0 ? (oldQty * oldCost + qty * Number(it.price)) / (oldQty + qty) : Number(it.price);
-        }
+        // 1) Lapisan biaya untuk FIFO/LIFO: catat qty pada harga beli ini.
+        await addCostLayer(tx, { productId: it.productId, warehouseId: order.warehouseId, qty, unitCost: Number(it.price), refType: "PO", refId: order.id });
+        // 2) costPrice = rata-rata bergerak (sumber nilai utk metode AVERAGE & tampilan BI).
+        const agg = await tx.stockBalance.aggregate({ _sum: { qty: true }, where: { productId: it.productId } });
+        const oldQty = Number(agg._sum.qty ?? 0);
+        const prod = await tx.product.findUnique({ where: { id: it.productId } });
+        const oldCost = Number(prod?.costPrice ?? 0);
+        const avgCost = oldQty + qty > 0 ? (oldQty * oldCost + qty * Number(it.price)) / (oldQty + qty) : Number(it.price);
         await moveStock(tx, {
           productId: it.productId,
           warehouseId: order.warehouseId,
@@ -125,7 +124,7 @@ router.post(
           refId: order.id,
           note: `Penerimaan ${order.number}`,
         });
-        await tx.product.update({ where: { id: it.productId }, data: { costPrice: newCost } });
+        await tx.product.update({ where: { id: it.productId }, data: { costPrice: avgCost } });
       }
 
       const billNumber = await nextDocNumber(tx, "BILL-2026", "BILL");

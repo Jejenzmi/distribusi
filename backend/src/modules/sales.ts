@@ -9,7 +9,8 @@ import { creditCheck } from "../services/risk.js";
 import { awardPoints } from "../services/loyalty.js";
 import { factorToBase } from "../lib/uom.js";
 import { notify } from "../services/notify.js";
-import { getPpnRate } from "../lib/settings.js";
+import { getPpnRate, getSettings } from "../lib/settings.js";
+import { consumeCost } from "../services/valuation.js";
 import { audit } from "../lib/audit.js";
 
 const router = Router();
@@ -125,6 +126,7 @@ router.post(
         );
       }
 
+      const method = (await getSettings()).inventoryMethod as "FIFO" | "LIFO" | "AVERAGE";
       let cogs = 0;
       for (const it of order.items) {
         await moveStock(tx, {
@@ -136,7 +138,14 @@ router.post(
           refId: order.id,
           note: `Penjualan ${order.number}`,
         });
-        cogs += Number(it.qty) * Number(it.product.costPrice);
+        // HPP dihitung sesuai metode persediaan (FIFO/LIFO/AVERAGE) dari lapisan biaya.
+        cogs += await consumeCost(tx, {
+          productId: it.productId,
+          warehouseId: order.warehouseId,
+          qty: Number(it.qty),
+          method,
+          fallbackUnitCost: Number(it.product.costPrice),
+        });
       }
 
       const invNumber = await nextDocNumber(tx, "INV-2026", "INV");
