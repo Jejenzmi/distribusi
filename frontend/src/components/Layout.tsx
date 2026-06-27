@@ -23,16 +23,19 @@ export default function Layout() {
 
   return (
     <div className="flex h-screen overflow-hidden">
-      <aside className="w-60 bg-slate-900 text-slate-300 flex flex-col shrink-0">
-        <div className="px-5 py-4 border-b border-slate-700/60">
-          <div className="text-white font-bold text-lg leading-tight">ERP Distribusi</div>
-          <div className="text-xs text-slate-400">PT Distriversa Buanamas</div>
+      <aside className="w-64 bg-slate-900 text-slate-300 flex flex-col shrink-0">
+        <div className="px-5 py-4 border-b border-slate-700/60 flex items-center gap-3">
+          <div className="w-10 h-10 rounded-xl bg-blue-600 flex items-center justify-center text-xl shrink-0">🏢</div>
+          <div>
+            <div className="text-white font-bold text-base leading-tight">ERP Distribusi</div>
+            <div className="text-xs text-slate-400">PT Distriversa Buanamas</div>
+          </div>
         </div>
         <nav className="flex-1 overflow-y-auto py-3">
           {groups.map((g, gi) => (
-            <div key={gi}>
+            <div key={gi} className="mb-1">
               {g.section && (
-                <div className="px-5 pt-4 pb-1 text-[10px] uppercase tracking-wider text-slate-500 font-semibold">{g.section}</div>
+                <div className="px-5 pt-4 pb-1.5 text-[11px] uppercase tracking-wider text-slate-500 font-bold">{g.section}</div>
               )}
               {g.items.map((item) => (
                 <NavLink
@@ -40,22 +43,38 @@ export default function Layout() {
                   to={item.to}
                   end={item.end}
                   className={({ isActive }) =>
-                    `flex items-center gap-3 px-5 py-2 text-sm transition ${
-                      isActive ? "bg-blue-600 text-white" : "hover:bg-slate-800 hover:text-white"
+                    `flex items-center gap-3 px-3 mx-2 my-0.5 py-2 rounded-xl text-[15px] transition ${
+                      isActive ? "bg-white/10 text-white font-semibold" : "hover:bg-white/5 hover:text-white"
                     }`
                   }
                 >
-                  <span className="w-5 text-center">{item.icon}</span>
-                  {item.label}
+                  {({ isActive }) => (
+                    <>
+                      <span
+                        className="w-9 h-9 rounded-lg flex items-center justify-center text-lg shrink-0 transition"
+                        style={{ background: isActive ? item.color : item.color + "26", boxShadow: isActive ? `0 2px 8px ${item.color}66` : "none" }}
+                      >
+                        {item.icon}
+                      </span>
+                      <span className="truncate">{item.label}</span>
+                    </>
+                  )}
                 </NavLink>
               ))}
             </div>
           ))}
         </nav>
-        <div className="px-5 py-3 border-t border-slate-700/60 text-xs">
-          <div className="text-white font-medium">{user?.fullName}</div>
-          <div className="text-slate-400 capitalize mb-2">{user?.role}</div>
-          <button onClick={() => setConfirmLogout(true)} className="text-red-400 hover:text-red-300">Keluar →</button>
+        <div className="px-4 py-3 border-t border-slate-700/60">
+          <div className="flex items-center gap-3 mb-2">
+            <div className="w-9 h-9 rounded-full bg-slate-700 flex items-center justify-center text-white font-bold">
+              {(user?.fullName ?? "U").charAt(0)}
+            </div>
+            <div className="min-w-0">
+              <div className="text-white text-sm font-medium truncate">{user?.fullName}</div>
+              <div className="text-slate-400 text-xs capitalize">{user?.role}</div>
+            </div>
+          </div>
+          <button onClick={() => setConfirmLogout(true)} className="w-full flex items-center justify-center gap-2 py-2 rounded-lg bg-red-500/10 text-red-400 hover:bg-red-500/20 text-sm font-medium">🚪 Keluar</button>
         </div>
       </aside>
 

@@ -4,8 +4,18 @@
   font-family: -apple-system, "Segoe UI", Roboto, Helvetica, Arial, sans-serif;
 }
 
+/* Sedikit lebih besar agar nyaman dibaca pengguna 38+ */
+html {
+  font-size: 16.5px;
+}
+
 body {
   margin: 0;
   background: #f1f5f9;
   color: #0f172a;
+  -webkit-font-smoothing: antialiased;
+  text-rendering: optimizeLegibility;
 }
+
+/* Tombol & input dengan sentuhan lebih lega */
+button { cursor: pointer; }
