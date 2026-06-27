@@ -5,11 +5,19 @@ import { Card, PageHeader, Button, Input, Field } from "../components/ui";
 import { useAuth } from "../store/auth";
 
 interface Settings {
-  companyName: string; npwp: string; address: string; phone: string; email: string;
-  ppnRate: number; inventoryMethod: "FIFO" | "LIFO" | "AVERAGE"; sopText: string;
+  companyName: string; npwp: string; address: string; city: string; province: string; postalCode: string;
+  phone: string; email: string; website: string; director: string; businessField: string;
+  ppnRate: number; inventoryMethod: "FIFO" | "LIFO" | "AVERAGE";
+  fiscalYearStartMonth: number; bookOpenDay: number; bookCloseDay: number; sopText: string;
 }
 
-const EMPTY: Settings = { companyName: "", npwp: "", address: "", phone: "", email: "", ppnRate: 0.11, inventoryMethod: "AVERAGE", sopText: "" };
+const EMPTY: Settings = {
+  companyName: "", npwp: "", address: "", city: "", province: "", postalCode: "",
+  phone: "", email: "", website: "", director: "", businessField: "",
+  ppnRate: 0.11, inventoryMethod: "AVERAGE", fiscalYearStartMonth: 1, bookOpenDay: 1, bookCloseDay: 0, sopText: "",
+};
+
+const BULAN = ["Januari", "Februari", "Maret", "April", "Mei", "Juni", "Juli", "Agustus", "September", "Oktober", "November", "Desember"];
 
 export default function SettingsPage() {
   const isAdmin = useAuth((s) => s.user?.role === "admin");
@@ -58,10 +66,20 @@ export default function SettingsPage() {
             <Field label="Nama Perusahaan"><Input value={form.companyName} disabled={ro} onChange={(e) => set("companyName", e.target.value)} /></Field>
             <Field label="NPWP"><Input value={form.npwp} disabled={ro} placeholder="00.000.000.0-000.000" onChange={(e) => set("npwp", e.target.value)} /></Field>
             <Field label="Alamat"><Input value={form.address} disabled={ro} onChange={(e) => set("address", e.target.value)} /></Field>
+            <div className="grid grid-cols-3 gap-3">
+              <Field label="Kota"><Input value={form.city} disabled={ro} onChange={(e) => set("city", e.target.value)} /></Field>
+              <Field label="Provinsi"><Input value={form.province} disabled={ro} onChange={(e) => set("province", e.target.value)} /></Field>
+              <Field label="Kode Pos"><Input value={form.postalCode} disabled={ro} onChange={(e) => set("postalCode", e.target.value)} /></Field>
+            </div>
             <div className="grid grid-cols-2 gap-3">
               <Field label="Telepon"><Input value={form.phone} disabled={ro} onChange={(e) => set("phone", e.target.value)} /></Field>
               <Field label="Email"><Input value={form.email} disabled={ro} onChange={(e) => set("email", e.target.value)} /></Field>
             </div>
+            <div className="grid grid-cols-2 gap-3">
+              <Field label="Website"><Input value={form.website} disabled={ro} placeholder="https://" onChange={(e) => set("website", e.target.value)} /></Field>
+              <Field label="Penanggung Jawab / Direktur"><Input value={form.director} disabled={ro} onChange={(e) => set("director", e.target.value)} /></Field>
+            </div>
+            <Field label="Bidang Usaha"><Input value={form.businessField} disabled={ro} placeholder="Distributor farmasi, kosmetik, konsumer & makanan" onChange={(e) => set("businessField", e.target.value)} /></Field>
           </div>
         </Card>
 
@@ -87,6 +105,35 @@ export default function SettingsPage() {
                 </select>
               </Field>
               <p className="text-xs text-slate-500 mt-2">Menentukan harga pokok (HPP) yang dibebankan saat penjualan, dari <b>lapisan biaya</b> tiap penerimaan barang. {form.inventoryMethod === "AVERAGE" ? "Rata-rata tertimbang stok berjalan." : form.inventoryMethod === "FIFO" ? "Stok lama (harga lama) keluar lebih dulu." : "Stok terbaru (harga baru) keluar lebih dulu — catatan: LIFO tidak diakui PSAK untuk laporan keuangan."}</p>
+            </div>
+          </Card>
+
+          <Card className="p-6">
+            <h2 className="font-bold text-slate-800 mb-3 flex items-center gap-2">📅 Kalender Akuntansi (Buka/Tutup Buku)</h2>
+            <p className="text-xs text-slate-500 mb-3">Mengatur awal tahun buku & tanggal buka/tutup buku tiap bulan.</p>
+            <div className="space-y-3">
+              <Field label="Awal Tahun Buku (Fiskal)">
+                <select value={form.fiscalYearStartMonth} disabled={ro} onChange={(e) => set("fiscalYearStartMonth", Number(e.target.value))}
+                  className="w-full px-3 py-2.5 rounded-xl border-2 border-slate-200 text-sm bg-white focus:outline-none focus:ring-4 focus:ring-teal-500/10 focus:border-teal-500 transition disabled:bg-slate-50">
+                  {BULAN.map((b, i) => <option key={i} value={i + 1}>{b}</option>)}
+                </select>
+              </Field>
+              <div className="grid grid-cols-2 gap-3">
+                <Field label="Tgl Buka Buku (tiap bulan)">
+                  <select value={form.bookOpenDay} disabled={ro} onChange={(e) => set("bookOpenDay", Number(e.target.value))}
+                    className="w-full px-3 py-2.5 rounded-xl border-2 border-slate-200 text-sm bg-white focus:outline-none focus:ring-4 focus:ring-teal-500/10 focus:border-teal-500 transition disabled:bg-slate-50">
+                    {Array.from({ length: 28 }, (_, i) => i + 1).map((d) => <option key={d} value={d}>Tanggal {d}</option>)}
+                  </select>
+                </Field>
+                <Field label="Tgl Tutup Buku (tiap bulan)">
+                  <select value={form.bookCloseDay} disabled={ro} onChange={(e) => set("bookCloseDay", Number(e.target.value))}
+                    className="w-full px-3 py-2.5 rounded-xl border-2 border-slate-200 text-sm bg-white focus:outline-none focus:ring-4 focus:ring-teal-500/10 focus:border-teal-500 transition disabled:bg-slate-50">
+                    <option value={0}>Akhir bulan</option>
+                    {Array.from({ length: 28 }, (_, i) => i + 1).map((d) => <option key={d} value={d}>Tanggal {d}</option>)}
+                  </select>
+                </Field>
+              </div>
+              <p className="text-xs text-slate-500">Tahun buku mulai <b>{BULAN[form.fiscalYearStartMonth - 1]}</b>. Buku tiap bulan dibuka tgl <b>{form.bookOpenDay}</b> & ditutup <b>{form.bookCloseDay === 0 ? "akhir bulan" : "tgl " + form.bookCloseDay}</b>.</p>
             </div>
           </Card>
 

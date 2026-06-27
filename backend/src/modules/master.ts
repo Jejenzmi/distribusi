@@ -1,10 +1,37 @@
 import { Router } from "express";
 import { z } from "zod";
+import multer from "multer";
 import { crudRouter } from "../lib/crud.js";
 import { prisma } from "../lib/prisma.js";
 import { ok, asyncHandler, ApiError } from "../lib/http.js";
+import { putObject, getObjectStream, storageEnabled } from "../services/storage.js";
 
 const router = Router();
+const upload = multer({ storage: multer.memoryStorage(), limits: { fileSize: 8 * 1024 * 1024 } });
+
+// ── Foto outlet pelanggan (dari mobile) → MinIO ──
+router.post(
+  "/customers/:id/photo",
+  upload.single("photo"),
+  asyncHandler(async (req, res) => {
+    if (!req.file) throw ApiError.badRequest("File foto tidak ada");
+    if (!storageEnabled) throw ApiError.badRequest("Penyimpanan objek belum aktif");
+    const name = `customer/${req.params.id}-${Date.now()}.jpg`;
+    await putObject(name, req.file.buffer, req.file.mimetype);
+    const c = await prisma.customer.update({ where: { id: req.params.id }, data: { photoUrl: name } });
+    ok(res, { photoUrl: c.photoUrl });
+  }),
+);
+router.get(
+  "/customers/:id/photo",
+  asyncHandler(async (req, res) => {
+    const c = await prisma.customer.findUnique({ where: { id: req.params.id } });
+    if (!c?.photoUrl) throw ApiError.notFound("Foto tidak ada");
+    const stream = await getObjectStream(c.photoUrl);
+    res.setHeader("Content-Type", "image/jpeg");
+    stream.pipe(res);
+  }),
+);
 
 const dec = z.coerce.number().nonnegative();
 
@@ -129,6 +156,10 @@ router.use(
       email: z.string().email().optional().or(z.literal("")),
       address: z.string().optional(),
       npwp: z.string().optional(),
+      channel: z.string().nullable().optional(),
+      branchId: z.string().nullable().optional(),
+      lat: z.coerce.number().nullable().optional(),
+      lng: z.coerce.number().nullable().optional(),
       creditLimit: dec.optional(),
       ...regionFields,
     }),
@@ -138,6 +169,10 @@ router.use(
       email: z.string().optional(),
       address: z.string().optional(),
       npwp: z.string().optional(),
+      channel: z.string().nullable().optional(),
+      branchId: z.string().nullable().optional(),
+      lat: z.coerce.number().nullable().optional(),
+      lng: z.coerce.number().nullable().optional(),
       creditLimit: dec.optional(),
       isActive: z.boolean().optional(),
       ...regionFields,

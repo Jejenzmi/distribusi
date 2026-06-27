@@ -1,4 +1,4 @@
-import { CrudPage } from "../components/CrudPage";
+import { CrudPage, useOptions } from "../components/CrudPage";
 import { fmtIDR } from "../components/ui";
 
 interface Customer {
@@ -8,10 +8,14 @@ interface Customer {
   phone?: string;
   address?: string;
   npwp?: string;
+  channel?: string;
   creditLimit: string;
 }
 
+const CHANNELS = ["SUPERMARKET", "MINIMARKET", "PASAR", "APOTEK", "TOKO_OBAT", "SALON", "RUMAH_SAKIT", "KLINIK"].map((c) => ({ value: c, label: c.replace("_", " ") }));
+
 export default function Customers() {
+  const branches = useOptions("/master/branches", "branches", (b) => ({ value: b.id, label: `${b.code} — ${b.name}` }));
   return (
     <CrudPage<Customer>
       title="Pelanggan"
@@ -28,6 +32,8 @@ export default function Customers() {
         { name: "code", label: "Kode", required: true, editable: false },
         { name: "name", label: "Nama", required: true },
         { name: "phone", label: "Telepon" },
+        { name: "channel", label: "Segmen Outlet", type: "select", options: CHANNELS },
+        { name: "branchId", label: "Cabang Pelayan", type: "select", options: branches },
         { name: "region", label: "Wilayah (Provinsi → Desa)", type: "address" },
         { name: "address", label: "Alamat Detail (jalan, no, RT/RW)" },
         { name: "npwp", label: "NPWP" },

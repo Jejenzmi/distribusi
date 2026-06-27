@@ -9,7 +9,7 @@ const REGION_KEYS = ["provinceCode", "regencyCode", "districtCode", "villageCode
 export interface FieldDef {
   name: string;
   label: string;
-  type?: "text" | "number" | "select" | "checkbox" | "address";
+  type?: "text" | "number" | "select" | "checkbox" | "address" | "date";
   required?: boolean;
   options?: { value: string; label: string }[];
   editable?: boolean; // default true; false = only on create
@@ -187,7 +187,7 @@ export function CrudPage<T extends { id: string }>({
                     </Select>
                   ) : (
                     <Input
-                      type={f.type === "number" ? "number" : "text"}
+                      type={f.type === "number" ? "number" : f.type === "date" ? "date" : "text"}
                       step="any"
                       value={form[f.name] ?? ""}
                       disabled={disabled}

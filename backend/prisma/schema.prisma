@@ -222,6 +222,9 @@ model Customer {
   regencyCode  String?
   districtCode String?
   villageCode  String?
+  lat         Float?       // lokasi GPS outlet (dari mobile)
+  lng         Float?
+  photoUrl    String?      // foto outlet (object name di MinIO)
   channel     String?      // segmen outlet: SUPERMARKET|MINIMARKET|PASAR|APOTEK|TOKO_OBAT|SALON|RUMAH_SAKIT|KLINIK
   branchId    String?      // cabang yang melayani outlet ini
   branch      Branch?      @relation(fields: [branchId], references: [id])
@@ -803,8 +806,18 @@ model AppSetting {
   address     String   @default("")
   phone       String   @default("")
   email       String   @default("")
+  city            String   @default("")
+  province        String   @default("")
+  postalCode      String   @default("")
+  website         String   @default("")
+  director        String   @default("") // penanggung jawab / direktur
+  businessField   String   @default("") // bidang usaha
   ppnRate         Decimal  @default(0.11) @db.Decimal(5, 4) // tarif PPN, mis. 0.11 = 11%
   inventoryMethod String   @default("AVERAGE") // FIFO | LIFO | AVERAGE (rata-rata bergerak)
+  // Kalender akuntansi (buka/tutup buku)
+  fiscalYearStartMonth Int @default(1) // bulan awal tahun buku (1=Jan)
+  bookOpenDay     Int      @default(1) // tanggal buku dibuka tiap bulan
+  bookCloseDay    Int      @default(0) // tanggal buku ditutup tiap bulan (0 = akhir bulan)
   sopText         String   @default("") @db.Text // SOP & kebijakan operasional
   updatedAt       DateTime @updatedAt @default(now())
 }

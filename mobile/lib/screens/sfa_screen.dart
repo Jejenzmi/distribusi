@@ -5,6 +5,7 @@ import '../api.dart';
 import '../auth.dart';
 import '../util.dart';
 import '../services/location.dart';
+import 'new_customer_screen.dart';
 
 const _period = '2026-06';
 
@@ -39,12 +40,28 @@ class _SfaScreenState extends State<SfaScreen> {
   Widget build(BuildContext context) {
     return Scaffold(
       backgroundColor: Colors.transparent,
-      floatingActionButton: FloatingActionButton.extended(
-        onPressed: _checkIn,
-        backgroundColor: brand,
-        foregroundColor: Colors.white,
-        icon: const Icon(Icons.add_location_alt),
-        label: const Text('Check-in'),
+      floatingActionButton: Column(
+        mainAxisSize: MainAxisSize.min,
+        crossAxisAlignment: CrossAxisAlignment.end,
+        children: [
+          FloatingActionButton.extended(
+            heroTag: 'newcust',
+            onPressed: () => Navigator.of(context).push(MaterialPageRoute(builder: (_) => const NewCustomerScreen())).then((v) { if (v == true) _reload(); }),
+            backgroundColor: Colors.white,
+            foregroundColor: brand,
+            icon: const Icon(Icons.person_add_alt),
+            label: const Text('Pelanggan Baru'),
+          ),
+          const SizedBox(height: 10),
+          FloatingActionButton.extended(
+            heroTag: 'checkin',
+            onPressed: _checkIn,
+            backgroundColor: brand,
+            foregroundColor: Colors.white,
+            icon: const Icon(Icons.add_location_alt),
+            label: const Text('Check-in'),
+          ),
+        ],
       ),
       body: RefreshIndicator(
         onRefresh: () async => _reload(),

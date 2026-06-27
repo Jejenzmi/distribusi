@@ -82,7 +82,7 @@ export default function Assets() {
         <Card className="p-4">
           <div className="text-xs text-slate-500 mb-1">Jalankan Penyusutan s/d</div>
           <div className="flex gap-2">
-            <Input value={period} onChange={(e) => setPeriod(e.target.value)} placeholder="2026-06" className="w-28" />
+            <Input type="month" value={period} onChange={(e) => setPeriod(e.target.value)} className="w-40" />
             <Button onClick={() => depreciate.mutate()} disabled={depreciate.isPending}>Proses</Button>
           </div>
         </Card>

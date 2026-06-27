@@ -18,10 +18,19 @@ const schema = z.object({
   companyName: z.string().min(1),
   npwp: z.string().default(""),
   address: z.string().default(""),
+  city: z.string().default(""),
+  province: z.string().default(""),
+  postalCode: z.string().default(""),
   phone: z.string().default(""),
   email: z.string().default(""),
+  website: z.string().default(""),
+  director: z.string().default(""),
+  businessField: z.string().default(""),
   ppnRate: z.coerce.number().min(0).max(1), // 0.11 = 11%
   inventoryMethod: z.enum(["FIFO", "LIFO", "AVERAGE"]).default("AVERAGE"),
+  fiscalYearStartMonth: z.coerce.number().int().min(1).max(12).default(1),
+  bookOpenDay: z.coerce.number().int().min(1).max(28).default(1),
+  bookCloseDay: z.coerce.number().int().min(0).max(28).default(0),
   sopText: z.string().default(""),
 });
 
