@@ -16,7 +16,9 @@ export function authenticate(req: Request, _res: Response, next: NextFunction) {
   const header = req.headers.authorization;
   if (!header?.startsWith("Bearer ")) throw ApiError.unauthorized("Missing bearer token");
   try {
-    req.user = verifyAccess(header.slice(7));
+    const payload = verifyAccess(header.slice(7));
+    if ((payload as any).kind) throw new Error("non-admin token"); // tolak token portal dll
+    req.user = payload;
     next();
   } catch {
     throw ApiError.unauthorized("Invalid or expired token");

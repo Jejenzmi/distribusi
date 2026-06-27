@@ -23,3 +23,21 @@ export function verifyAccess(token: string): TokenPayload {
 export function verifyRefresh(token: string): { sub: string } {
   return jwt.verify(token, config.jwt.refreshSecret) as { sub: string };
 }
+
+export interface PortalTokenPayload {
+  sub: string;
+  kind: "portal";
+  partnerType: "CUSTOMER" | "VENDOR";
+  partnerId: string;
+  name: string;
+}
+
+export function signPortal(payload: PortalTokenPayload): string {
+  return jwt.sign(payload, config.jwt.portalSecret, { expiresIn: "12h" } as jwt.SignOptions);
+}
+
+export function verifyPortal(token: string): PortalTokenPayload {
+  const p = jwt.verify(token, config.jwt.portalSecret) as PortalTokenPayload;
+  if (p.kind !== "portal") throw new Error("Not a portal token");
+  return p;
+}

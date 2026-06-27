@@ -386,6 +386,23 @@ model CreditNote {
   createdAt     DateTime    @default(now())
 }
 
+// ───────────────────────── Portal Mitra ─────────────────────────
+enum PartnerType {
+  CUSTOMER
+  VENDOR
+}
+
+model PortalUser {
+  id           String      @id @default(cuid())
+  username     String      @unique
+  passwordHash String
+  partnerType  PartnerType
+  customerId   String?
+  vendorId     String?
+  isActive     Boolean     @default(true)
+  createdAt    DateTime    @default(now())
+}
+
 // ───────────────────────── Legal & Kemitraan ─────────────────────────
 model LegalDocument {
   id          String   @id @default(cuid())

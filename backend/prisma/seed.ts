@@ -201,7 +201,26 @@ async function main() {
     });
   }
 
-  console.log("Seed selesai. Login: admin/admin123 atau staff/staff123");
+  // Portal Mitra: akun self-service untuk 1 pelanggan + 1 vendor
+  const custForPortal = await prisma.customer.findUnique({ where: { code: "CUST-002" } }); // Apotek Sehat Sentosa
+  const vendForPortal = await prisma.vendor.findUnique({ where: { code: "VEN-002" } }); // CV Mitra Pasokan
+  const portalHash = await bcrypt.hash("portal123", 10);
+  if (custForPortal) {
+    await prisma.portalUser.upsert({
+      where: { username: "apotek" },
+      create: { username: "apotek", passwordHash: portalHash, partnerType: "CUSTOMER", customerId: custForPortal.id },
+      update: {},
+    });
+  }
+  if (vendForPortal) {
+    await prisma.portalUser.upsert({
+      where: { username: "mitra" },
+      create: { username: "mitra", passwordHash: portalHash, partnerType: "VENDOR", vendorId: vendForPortal.id },
+      update: {},
+    });
+  }
+
+  console.log("Seed selesai. Login: admin/admin123 atau staff/staff123 | Portal: apotek/portal123 (pelanggan), mitra/portal123 (vendor)");
 }
 
 main()

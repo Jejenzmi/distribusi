@@ -22,13 +22,13 @@ Status fondasi (build awal) vs cakupan penuh quotation 008/QUO-ZMI/JUN/2026.
 | Manajemen Aset | ✅ | Aset tetap, penyusutan garis lurus otomatis → jurnal, jadwal perawatan, pelepasan aset |
 | Keuangan | ✅ | COA, jurnal otomatis berimbang, buku besar/neraca saldo, AR/AP + pembayaran, nota kredit |
 | Dashboard & BI ringkas | ✅ | KPI penjualan, AR/AP, stok menipis, SO terbaru |
+| Portal Mitra | ✅ | Self-service login terpisah (token isolated) — pelanggan/vendor lihat pesanan, faktur, pengiriman, poin mereka sendiri |
 
 ## 🔜 Belum dibuat (lanjutan sesuai quotation)
 
 | Modul | Prioritas | Ringkas kebutuhan |
 |-------|-----------|-------------------|
 | Gudang (WMS) lanjutan | Tinggi | Zona/Rak/Bin, putaway, picking per DO, QC penerimaan |
-| Portal Mitra | Rendah | Self-service supplier & pelanggan |
 | Laporan & BI lengkap | Rendah | Data warehouse, forecasting, export PDF/Excel terjadwal |
 | **Mobile App (Flutter)** | Tinggi | App lapangan: SFA, approval, dashboard, tracking |
 

@@ -21,6 +21,7 @@ import Assets from "./pages/Assets";
 import CRM from "./pages/CRM";
 import SFA from "./pages/SFA";
 import Legal from "./pages/Legal";
+import Portal from "./pages/Portal";
 import Audit from "./pages/Audit";
 
 function Protected({ children }: { children: React.ReactNode }) {
@@ -32,6 +33,7 @@ export default function App() {
   return (
     <Routes>
       <Route path="/login" element={<Login />} />
+      <Route path="/portal" element={<Portal />} />
       <Route
         element={
           <Protected>

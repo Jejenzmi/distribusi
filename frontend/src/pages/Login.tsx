@@ -50,6 +50,7 @@ export default function Login() {
         <div className="mt-5 text-center text-xs text-slate-400">
           admin / admin123 &nbsp;·&nbsp; staff / staff123
         </div>
+        <div className="mt-3 text-center"><a href="/portal" className="text-xs text-blue-700 hover:underline">Masuk sebagai Mitra (Portal) →</a></div>
       </div>
     </div>
   );

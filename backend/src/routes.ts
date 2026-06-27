@@ -13,6 +13,7 @@ import assetModule from "./modules/asset.js";
 import crmModule from "./modules/crm.js";
 import sfaModule from "./modules/sfa.js";
 import legalModule from "./modules/legal.js";
+import portalModule from "./modules/portal.js";
 import financeModule from "./modules/finance.js";
 import reportsModule from "./modules/reports.js";
 import adminModule from "./modules/admin.js";
@@ -20,8 +21,9 @@ import adminModule from "./modules/admin.js";
 const api = Router();
 
 api.use("/auth", authModule);
+api.use("/portal", portalModule); // self-service mitra (auth portal tersendiri)
 
-// Everything below requires a valid token.
+// Everything below requires a valid admin token.
 api.use(authenticate);
 api.use("/master", masterModule);
 api.use("/inventory", inventoryModule);
