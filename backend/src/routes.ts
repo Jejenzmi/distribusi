@@ -5,6 +5,8 @@ import notificationsModule from "./modules/notifications.js";
 import settingsModule from "./modules/settings.js";
 import regionsModule from "./modules/regions.js";
 import correctionsModule from "./modules/corrections.js";
+import quotationsModule from "./modules/quotations.js";
+import requisitionsModule from "./modules/requisitions.js";
 import masterModule from "./modules/master.js";
 import inventoryModule from "./modules/inventory.js";
 import salesModule from "./modules/sales.js";
@@ -58,5 +60,7 @@ api.use("/admin", adminModule);
 api.use("/settings", settingsModule);
 api.use("/regions", regionsModule);
 api.use("/finance/corrections", correctionsModule);
+api.use("/sales/quotations", quotationsModule);
+api.use("/purchasing/requisitions", requisitionsModule);
 
 export default api;

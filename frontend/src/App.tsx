@@ -10,6 +10,8 @@ import Principals from "./pages/Principals";
 import Warehouses from "./pages/Warehouses";
 import Inventory from "./pages/Inventory";
 import Sales from "./pages/Sales";
+import Quotations from "./pages/Quotations";
+import Reorder from "./pages/Reorder";
 import Purchasing from "./pages/Purchasing";
 import Returns from "./pages/Returns";
 import PurchaseReturns from "./pages/PurchaseReturns";
@@ -66,6 +68,8 @@ export default function App() {
         <Route path="/wms" element={<WMS />} />
         <Route path="/transfers" element={<Transfers />} />
         <Route path="/sales" element={<Sales />} />
+        <Route path="/quotations" element={<Quotations />} />
+        <Route path="/reorder" element={<Reorder />} />
         <Route path="/purchasing" element={<Purchasing />} />
         <Route path="/returns" element={<Returns />} />
         <Route path="/purchase-returns" element={<PurchaseReturns />} />

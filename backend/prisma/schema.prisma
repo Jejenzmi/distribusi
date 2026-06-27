@@ -172,6 +172,8 @@ model Product {
   poItems     PurchaseOrderItem[]
   returnItems SalesReturnItem[]
   transferItems StockTransferItem[]
+  quotationItems SalesQuotationItem[]
+  requisitionItems PurchaseRequisitionItem[]
   purchaseReturnItems PurchaseReturnItem[]
   binStock    BinStock[]
   createdAt   DateTime         @default(now())
@@ -237,6 +239,7 @@ model Customer {
   creditLimit Decimal      @default(0) @db.Decimal(18, 2)
   isActive    Boolean      @default(true)
   orders      SalesOrder[]
+  quotations  SalesQuotation[]
   invoices    Invoice[]
   returns     SalesReturn[]
   creditNotes CreditNote[]
@@ -407,6 +410,63 @@ model JournalEntry {
   lines     JournalLine[]
   corrections Correction[] @relation("CorrectedEntry")
   createdAt DateTime      @default(now())
+}
+
+// ───────────────────────── Penawaran (Sales Quotation) ─────────────────────────
+model SalesQuotation {
+  id         String   @id @default(cuid())
+  number     String   @unique // QUO-xxxxx
+  customerId String
+  customer   Customer @relation(fields: [customerId], references: [id])
+  validUntil DateTime?
+  status     String   @default("DRAFT") // DRAFT | SENT | ACCEPTED | REJECTED | CONVERTED
+  withTax    Boolean  @default(true)
+  subtotal   Decimal  @default(0) @db.Decimal(18, 2)
+  discount   Decimal  @default(0) @db.Decimal(18, 2)
+  taxAmount  Decimal  @default(0) @db.Decimal(18, 2)
+  total      Decimal  @default(0) @db.Decimal(18, 2)
+  note       String?
+  salesOrderId String? // SO hasil konversi
+  items      SalesQuotationItem[]
+  createdAt  DateTime @default(now())
+}
+
+model SalesQuotationItem {
+  id          String         @id @default(cuid())
+  quotationId String
+  quotation   SalesQuotation @relation(fields: [quotationId], references: [id], onDelete: Cascade)
+  productId   String
+  product     Product        @relation(fields: [productId], references: [id])
+  qty         Decimal        @db.Decimal(18, 2)
+  price       Decimal        @db.Decimal(18, 2)
+  subtotal    Decimal        @db.Decimal(18, 2)
+}
+
+// ───────────────────────── Permintaan Pembelian (Purchase Requisition) ─────────────────────────
+model PurchaseRequisition {
+  id          String   @id @default(cuid())
+  number      String   @unique // PR-xxxxx
+  warehouseId String
+  status      String   @default("PENDING") // PENDING | APPROVED | REJECTED | CONVERTED
+  note        String?
+  requestedBy String?
+  approvedBy  String?
+  approvedAt  DateTime?
+  rejectNote  String?
+  purchaseOrderId String? // PO hasil konversi
+  items       PurchaseRequisitionItem[]
+  createdAt   DateTime @default(now())
+  @@index([status])
+}
+
+model PurchaseRequisitionItem {
+  id            String              @id @default(cuid())
+  requisitionId String
+  requisition   PurchaseRequisition @relation(fields: [requisitionId], references: [id], onDelete: Cascade)
+  productId     String
+  product       Product             @relation(fields: [productId], references: [id])
+  qty           Decimal             @db.Decimal(18, 2)
+  vendorId      String? // saran vendor/prinsipal
 }
 
 // ───────────────────────── Koreksi (error correction) dgn approval atasan ─────────────────────────
