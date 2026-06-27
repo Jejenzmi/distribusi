@@ -230,6 +230,7 @@ model Customer {
   lng         Float?
   photoUrl    String?      // foto outlet (object name di MinIO)
   channel     String?      // segmen outlet: SUPERMARKET|MINIMARKET|PASAR|APOTEK|TOKO_OBAT|SALON|RUMAH_SAKIT|KLINIK
+  paymentTermDays Int      @default(30) // termin pembayaran (hari) → jatuh tempo faktur
   branchId    String?      // cabang yang melayani outlet ini
   branch      Branch?      @relation(fields: [branchId], references: [id])
   creditLimit Decimal      @default(0) @db.Decimal(18, 2)
@@ -255,6 +256,7 @@ model Vendor {
   regencyCode  String?
   districtCode String?
   villageCode  String?
+  paymentTermDays Int        @default(30) // termin pembayaran (hari) → jatuh tempo tagihan
   isTransporter Boolean      @default(false) // true = perusahaan forwarder/angkutan (muncul di pilihan Logistik)
   isPrincipal Boolean        @default(false) // true = prinsipal (pemilik merek/produsen yang produknya didistribusikan DBM)
   isActive  Boolean         @default(true)
@@ -286,6 +288,7 @@ model SalesOrder {
   date        DateTime         @default(now())
   status      DocStatus        @default(DRAFT)
   subtotal    Decimal          @default(0) @db.Decimal(18, 2)
+  discount    Decimal          @default(0) @db.Decimal(18, 2) // diskon nota (mengurangi DPP)
   taxAmount   Decimal          @default(0) @db.Decimal(18, 2)
   total       Decimal          @default(0) @db.Decimal(18, 2)
   note        String?

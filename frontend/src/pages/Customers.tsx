@@ -38,6 +38,7 @@ export default function Customers() {
         { name: "address", label: "Alamat Detail (jalan, no, RT/RW)" },
         { name: "npwp", label: "NPWP" },
         { name: "creditLimit", label: "Limit Kredit", type: "number" },
+        { name: "paymentTermDays", label: "Termin Pembayaran (hari)", type: "number", defaultValue: 30 },
       ]}
     />
   );

@@ -100,7 +100,7 @@ router.post(
     const result = await prisma.$transaction(async (tx) => {
       const order = await tx.purchaseOrder.findUnique({
         where: { id: req.params.id },
-        include: { items: true },
+        include: { items: true, vendor: true },
       });
       if (!order) throw ApiError.notFound("Purchase order not found");
       if (order.status !== "DRAFT") throw ApiError.badRequest(`Order sudah ${order.status}`);
@@ -135,7 +135,7 @@ router.post(
           purchaseOrderId: order.id,
           vendorId: order.vendorId,
           total: order.total,
-          dueDate: new Date(Date.now() + 30 * 86400000),
+          dueDate: new Date(Date.now() + (order.vendor.paymentTermDays ?? 30) * 86400000),
         },
       });
 

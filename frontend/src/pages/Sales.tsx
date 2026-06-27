@@ -23,6 +23,7 @@ export default function Sales() {
   const [warehouseId, setWarehouseId] = useState("");
   const [salesmanId, setSalesmanId] = useState("");
   const [withTax, setWithTax] = useState(true);
+  const [discount, setDiscount] = useState(0);
   const [lines, setLines] = useState<Line[]>([{ productId: "", qty: 1, price: 0 }]);
   const [error, setError] = useState("");
 
@@ -34,7 +35,7 @@ export default function Sales() {
   const orders = useQuery({ queryKey: ["sales-orders"], queryFn: () => unwrap<Order[]>(api.get("/sales/orders")) });
 
   const create = useMutation({
-    mutationFn: () => unwrap(api.post("/sales/orders", { customerId, warehouseId, salesmanId: salesmanId || undefined, withTax, items: lines.filter((l) => l.productId && l.qty > 0).map((l) => ({ productId: l.productId, qty: l.qty, price: l.price, uomId: l.uomId || undefined })) })),
+    mutationFn: () => unwrap(api.post("/sales/orders", { customerId, warehouseId, salesmanId: salesmanId || undefined, withTax, discount, items: lines.filter((l) => l.productId && l.qty > 0).map((l) => ({ productId: l.productId, qty: l.qty, price: l.price, uomId: l.uomId || undefined })) })),
     onSuccess: () => {
       qc.invalidateQueries({ queryKey: ["sales-orders"] });
       setOpen(false);
@@ -64,8 +65,9 @@ export default function Sales() {
     setLine(i, { productId, price: p ? Number(p.salePrice) : 0 });
   }
   const subtotal = lines.reduce((s, l) => s + l.qty * l.price, 0);
-  const tax = withTax ? subtotal * 0.11 : 0;
-  const total = subtotal + tax;
+  const disc = Math.min(discount, subtotal);
+  const tax = withTax ? (subtotal - disc) * 0.11 : 0;
+  const total = subtotal - disc + tax;
 
   const credit = useQuery({
     queryKey: ["credit-check", customerId, total],
@@ -150,12 +152,19 @@ export default function Sales() {
               <Button variant="secondary" onClick={() => setLines([...lines, { productId: "", qty: 1, price: 0 }])}>+ Baris</Button>
             </div>
 
-            <label className="flex items-center gap-2 text-sm text-slate-600">
-              <input type="checkbox" checked={withTax} onChange={(e) => setWithTax(e.target.checked)} /> Kena PPN 11%
-            </label>
+            <div className="flex items-center justify-between gap-3">
+              <label className="flex items-center gap-2 text-sm text-slate-600">
+                <input type="checkbox" checked={withTax} onChange={(e) => setWithTax(e.target.checked)} /> Kena PPN 11%
+              </label>
+              <label className="flex items-center gap-2 text-sm text-slate-600">
+                Diskon Nota (Rp)
+                <input type="number" value={discount} onChange={(e) => setDiscount(Number(e.target.value) || 0)} className="w-32 px-2 py-1.5 rounded-lg border-2 border-slate-200 text-sm" />
+              </label>
+            </div>
 
             <div className="bg-slate-50 rounded-lg p-3 text-sm space-y-1">
               <div className="flex justify-between"><span className="text-slate-500">Subtotal</span><span>{fmtIDR(subtotal)}</span></div>
+              {disc > 0 && <div className="flex justify-between text-amber-700"><span>Diskon</span><span>− {fmtIDR(disc)}</span></div>}
               <div className="flex justify-between"><span className="text-slate-500">PPN</span><span>{fmtIDR(tax)}</span></div>
               <div className="flex justify-between font-semibold"><span>Total</span><span>{fmtIDR(total)}</span></div>
             </div>

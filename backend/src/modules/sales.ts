@@ -27,6 +27,7 @@ const createSchema = z.object({
   salesmanId: z.string().optional(),
   note: z.string().optional(),
   withTax: z.boolean().default(true),
+  discount: z.coerce.number().nonnegative().default(0),
   items: z.array(itemSchema).min(1),
 });
 
@@ -72,7 +73,9 @@ router.post(
       lines.push({ productId: i.productId, qty: qtyBase, price: i.price, subtotal: qtyBase * i.price });
     }
     const subtotal = lines.reduce((s, i) => s + i.subtotal, 0);
-    const taxAmount = input.withTax ? subtotal * (await getPpnRate()) : 0;
+    const discount = Math.min(input.discount, subtotal); // diskon tak melebihi subtotal
+    const taxableBase = subtotal - discount; // DPP setelah diskon
+    const taxAmount = input.withTax ? taxableBase * (await getPpnRate()) : 0;
 
     const order = await prisma.$transaction(async (tx) => {
       const number = await nextDocNumber(tx, "SO-2026", "SO");
@@ -84,8 +87,9 @@ router.post(
           warehouseId: input.warehouseId,
           note: input.note,
           subtotal,
+          discount,
           taxAmount,
-          total: subtotal + taxAmount,
+          total: taxableBase + taxAmount,
           items: { create: lines },
         },
         include: { items: true, customer: true },
@@ -111,7 +115,7 @@ router.post(
     const result = await prisma.$transaction(async (tx) => {
       const order = await tx.salesOrder.findUnique({
         where: { id: req.params.id },
-        include: { items: { include: { product: true } } },
+        include: { items: { include: { product: true } }, customer: true },
       });
       if (!order) throw ApiError.notFound("Sales order not found");
       if (order.status !== "DRAFT") throw ApiError.badRequest(`Order sudah ${order.status}`);
@@ -157,13 +161,13 @@ router.post(
           salesOrderId: order.id,
           customerId: order.customerId,
           total: order.total,
-          dueDate: new Date(Date.now() + 30 * 86400000),
+          dueDate: new Date(Date.now() + (order.customer.paymentTermDays ?? 30) * 86400000),
         },
       });
 
       const lines = [
         { accountCode: ACC.AR, debit: Number(order.total) },
-        { accountCode: ACC.SALES_REVENUE, credit: Number(order.subtotal) },
+        { accountCode: ACC.SALES_REVENUE, credit: Number(order.subtotal) - Number(order.discount) },
       ];
       if (Number(order.taxAmount) > 0) lines.push({ accountCode: ACC.VAT_OUT, credit: Number(order.taxAmount) });
       if (cogs > 0) {

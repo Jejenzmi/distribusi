@@ -37,6 +37,7 @@ export default function Vendors() {
         { name: "region", label: "Wilayah (Provinsi → Desa)", type: "address" },
         { name: "address", label: "Alamat Detail (jalan, no, RT/RW)" },
         { name: "npwp", label: "NPWP" },
+        { name: "paymentTermDays", label: "Termin Pembayaran (hari)", type: "number", defaultValue: 30 },
         { name: "isPrincipal", label: "Prinsipal (pemilik merek/produsen yang produknya didistribusikan DBM)", type: "checkbox" },
         { name: "isTransporter", label: "Transporter / Forwarder (muncul di pilihan Logistik)", type: "checkbox" },
       ]}
