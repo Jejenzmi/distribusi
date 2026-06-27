@@ -100,6 +100,44 @@ router.get(
   }),
 );
 
+// Laporan Nilai Persediaan Total (semua produk) — untuk lampiran neraca.
+// Nilai = jumlah lapisan biaya tersisa (qtyRemaining × unitCost) per produk.
+router.get(
+  "/valuation",
+  asyncHandler(async (_req, res) => {
+    const [layers, products, balances] = await Promise.all([
+      prisma.costLayer.findMany({ where: { qtyRemaining: { gt: 0 } }, select: { productId: true, qtyRemaining: true, unitCost: true } }),
+      prisma.product.findMany({ select: { id: true, sku: true, name: true, costPrice: true, uom: { select: { code: true } } } }),
+      prisma.stockBalance.groupBy({ by: ["productId"], _sum: { qty: true } }),
+    ]);
+
+    const byProd = new Map<string, { qty: number; value: number }>();
+    for (const l of layers) {
+      const e = byProd.get(l.productId) ?? { qty: 0, value: 0 };
+      e.qty += Number(l.qtyRemaining);
+      e.value += Number(l.qtyRemaining) * Number(l.unitCost);
+      byProd.set(l.productId, e);
+    }
+    const balQty = new Map(balances.map((b) => [b.productId, Number(b._sum.qty ?? 0)]));
+    const pInfo = new Map(products.map((p) => [p.id, p]));
+
+    const rows = products
+      .map((p) => {
+        const layer = byProd.get(p.id);
+        // Pakai lapisan biaya bila ada; jika belum (stok lama tanpa layer), pakai saldo×costPrice.
+        const qty = layer ? layer.qty : balQty.get(p.id) ?? 0;
+        const value = layer ? layer.value : qty * Number(p.costPrice);
+        return { sku: p.sku, name: p.name, uom: p.uom?.code ?? "", qty, avgCost: qty > 0 ? value / qty : 0, value };
+      })
+      .filter((r) => r.qty > 0 || r.value !== 0)
+      .sort((a, b) => b.value - a.value);
+
+    void pInfo;
+    const grandTotal = rows.reduce((s, r) => s + r.value, 0);
+    ok(res, { rows, grandTotal, productCount: rows.length });
+  }),
+);
+
 // Manual stock adjustment.
 const adjustSchema = z.object({
   productId: z.string().min(1),

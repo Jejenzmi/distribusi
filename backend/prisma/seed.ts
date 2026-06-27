@@ -30,6 +30,7 @@ const CHART_OF_ACCOUNTS = [
   { code: "1-1600", name: "Akumulasi Penyusutan", type: "ASSET" },
   { code: "5-1000", name: "Harga Pokok Penjualan", type: "EXPENSE" },
   { code: "6-1000", name: "Beban Operasional", type: "EXPENSE" },
+  { code: "6-1100", name: "Beban Ongkos Kirim", type: "EXPENSE" },
   { code: "6-2000", name: "Beban Penyusutan", type: "EXPENSE" },
 ] as const;
 

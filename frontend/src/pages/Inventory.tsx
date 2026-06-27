@@ -2,6 +2,7 @@ import { useState } from "react";
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { api, unwrap, apiError } from "../lib/api";
 import { Button, Card, Empty, Field, Input, Modal, PageHeader, Table, Badge, fmtNum, fmtIDR, fmtDate } from "../components/ui";
+import { printStockCard, printValuation, downloadCSV } from "../lib/printReports";
 
 interface StockRow {
   id: string;
@@ -23,7 +24,7 @@ interface Movement {
 
 export default function Inventory() {
   const qc = useQueryClient();
-  const [tab, setTab] = useState<"stock" | "movements">("stock");
+  const [tab, setTab] = useState<"stock" | "movements" | "valuation">("stock");
   const [adjust, setAdjust] = useState<StockRow | null>(null);
   const [cardFor, setCardFor] = useState<StockRow | null>(null);
   const [qty, setQty] = useState("");
@@ -35,6 +36,20 @@ export default function Inventory() {
     queryFn: () => unwrap<any>(api.get(`/inventory/stock-card?productId=${cardFor!.product.id}&warehouseId=${cardFor!.warehouse.id}`)),
     enabled: !!cardFor,
   });
+  const company = useQuery({ queryKey: ["settings"], queryFn: () => unwrap<any>(api.get("/settings")) });
+  const valuation = useQuery({ queryKey: ["valuation"], queryFn: () => unwrap<any>(api.get("/inventory/valuation")), enabled: tab === "valuation" });
+
+  function exportCardCSV(c: any) {
+    const rows: (string | number)[][] = [];
+    rows.push(["LAPISAN BIAYA AKTIF"]);
+    rows.push(["#", "Tanggal", "Sumber", "Qty Sisa", "HPP/unit", "Nilai"]);
+    c.layers.forEach((l: any) => rows.push([l.seq, fmtDate(l.date), l.ref ?? "-", l.qty, l.unitCost, l.value]));
+    rows.push([]);
+    rows.push(["PERGERAKAN STOK & NILAI"]);
+    rows.push(["Tanggal", "Keterangan", "Masuk", "Keluar", "Nilai HPP", "Saldo Qty", "Saldo Nilai"]);
+    c.movements.forEach((m: any) => rows.push([fmtDate(m.date), m.note ?? m.type, m.inQty ?? "", m.outQty ?? "", m.value ?? "", m.balanceQty, m.balanceValue ?? ""]));
+    downloadCSV(`kartu-stok-${c.product.sku}.csv`, [], rows as any);
+  }
 
   const stock = useQuery({ queryKey: ["stock"], queryFn: () => unwrap<StockRow[]>(api.get("/inventory/stock")) });
   const movements = useQuery({
@@ -64,6 +79,7 @@ export default function Inventory() {
       <div className="flex gap-2 mb-4">
         <Button variant={tab === "stock" ? "primary" : "secondary"} onClick={() => setTab("stock")}>Saldo Stok</Button>
         <Button variant={tab === "movements" ? "primary" : "secondary"} onClick={() => setTab("movements")}>Kartu Stok</Button>
+        <Button variant={tab === "valuation" ? "primary" : "secondary"} onClick={() => setTab("valuation")}>💰 Nilai Persediaan</Button>
       </div>
 
       {tab === "stock" && (
@@ -116,6 +132,43 @@ export default function Inventory() {
         </Card>
       )}
 
+      {tab === "valuation" && (
+        <Card>
+          <div className="flex items-center justify-between px-4 py-3 border-b border-slate-100">
+            <div>
+              <div className="font-bold text-slate-700">Laporan Nilai Persediaan</div>
+              <div className="text-xs text-slate-500">Valuasi perpetual semua produk — untuk lampiran neraca</div>
+            </div>
+            <div className="flex gap-2">
+              {valuation.data && <Button variant="secondary" onClick={() => printValuation(valuation.data, company.data)}>🖨️ PDF</Button>}
+              {valuation.data && <Button variant="secondary" onClick={() => downloadCSV(`nilai-persediaan.csv`, ["No", "SKU", "Produk", "Qty", "Satuan", "HPP/unit", "Nilai"], valuation.data.rows.map((r: any, i: number) => [i + 1, r.sku, r.name, r.qty, r.uom, Math.round(r.avgCost), Math.round(r.value)]))}>📊 Excel</Button>}
+            </div>
+          </div>
+          {valuation.isLoading || !valuation.data ? (
+            <div className="p-8 text-center text-slate-400">Memuat...</div>
+          ) : (
+            <>
+              <div className="px-4 py-3 bg-teal-50 flex items-center justify-between">
+                <span className="text-sm text-slate-600">Total {valuation.data.productCount} produk</span>
+                <span className="text-lg font-extrabold text-teal-700">Total Nilai: {fmtIDR(valuation.data.grandTotal)}</span>
+              </div>
+              <Table head={["#", "SKU", "Produk", "Qty", "HPP/unit", "Nilai"]}>
+                {valuation.data.rows.map((r: any, i: number) => (
+                  <tr key={r.sku} className="hover:bg-slate-50">
+                    <td className="px-4 py-2.5 text-slate-400">{i + 1}</td>
+                    <td className="px-4 py-2.5 font-medium">{r.sku}</td>
+                    <td className="px-4 py-2.5">{r.name}</td>
+                    <td className="px-4 py-2.5">{fmtNum(r.qty)} {r.uom}</td>
+                    <td className="px-4 py-2.5">{fmtIDR(r.avgCost)}</td>
+                    <td className="px-4 py-2.5 font-semibold">{fmtIDR(r.value)}</td>
+                  </tr>
+                ))}
+              </Table>
+            </>
+          )}
+        </Card>
+      )}
+
       {adjust && (
         <Modal title={`Adjust Stok — ${adjust.product.name}`} onClose={() => setAdjust(null)}>
           <div className="space-y-3">
@@ -143,7 +196,11 @@ export default function Inventory() {
                 <h2 className="font-bold text-slate-800">📋 Kartu Stok — {cardFor.product.name}</h2>
                 <p className="text-xs text-slate-500">{cardFor.product.sku} · {cardFor.warehouse.name}</p>
               </div>
-              <button onClick={() => setCardFor(null)} className="text-slate-400 hover:text-slate-700 text-xl leading-none">×</button>
+              <div className="flex items-center gap-2">
+                {card.data && <Button variant="secondary" onClick={() => printStockCard(card.data, company.data)}>🖨️ PDF</Button>}
+                {card.data && <Button variant="secondary" onClick={() => exportCardCSV(card.data)}>📊 Excel</Button>}
+                <button onClick={() => setCardFor(null)} className="text-slate-400 hover:text-slate-700 text-2xl leading-none ml-1">×</button>
+              </div>
             </div>
 
             {card.isLoading || !card.data ? (

@@ -713,6 +713,11 @@ model Shipment {
   salesOrder    SalesOrder         @relation(fields: [salesOrderId], references: [id])
   customerId    String
   customer      Customer           @relation(fields: [customerId], references: [id])
+  carrierType   String             @default("INTERNAL") // INTERNAL (armada sendiri) | VENDOR (ekspedisi/3PL)
+  carrierVendorId String?          // vendor ekspedisi (jika VENDOR)
+  carrierName   String?            // nama ekspedisi (mis. JNE/J&T) atau bebas
+  trackingNo    String?            // no resi / AWB (jika VENDOR)
+  shippingCost  Decimal            @default(0) @db.Decimal(18, 2) // ongkir (dibebankan jika VENDOR)
   driverName    String?
   vehicleNo     String?
   status        ShipmentStatus     @default(PENDING)

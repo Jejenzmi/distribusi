@@ -4,6 +4,7 @@ import multer from "multer";
 import { prisma } from "../lib/prisma.js";
 import { ok, asyncHandler, ApiError } from "../lib/http.js";
 import { nextDocNumber } from "../lib/sequence.js";
+import { postJournal, ACC } from "../services/accounting.js";
 import { putObject, getObjectStream, storageEnabled } from "../services/storage.js";
 import { notify } from "../services/notify.js";
 import { audit } from "../lib/audit.js";
@@ -23,6 +24,35 @@ router.get(
       take: 100,
     });
     ok(res, rows);
+  }),
+);
+
+// ── Monitoring pengiriman: ringkasan internal vs vendor, status, & total ongkir ──
+router.get(
+  "/summary",
+  asyncHandler(async (_req, res) => {
+    const ships = await prisma.shipment.findMany({
+      select: { carrierType: true, status: true, shippingCost: true },
+    });
+    const internal = ships.filter((s) => s.carrierType !== "VENDOR");
+    const vendor = ships.filter((s) => s.carrierType === "VENDOR");
+    const byStatus = (arr: typeof ships) => ({
+      PENDING: arr.filter((s) => s.status === "PENDING").length,
+      IN_TRANSIT: arr.filter((s) => s.status === "IN_TRANSIT").length,
+      DELIVERED: arr.filter((s) => s.status === "DELIVERED").length,
+    });
+    ok(res, {
+      total: ships.length,
+      internal: { count: internal.length, status: byStatus(internal) },
+      vendor: {
+        count: vendor.length,
+        status: byStatus(vendor),
+        totalShippingCost: vendor.reduce((s, x) => s + Number(x.shippingCost), 0),
+      },
+      delivered: ships.filter((s) => s.status === "DELIVERED").length,
+      inTransit: ships.filter((s) => s.status === "IN_TRANSIT").length,
+      pending: ships.filter((s) => s.status === "PENDING").length,
+    });
   }),
 );
 
@@ -54,8 +84,15 @@ router.get(
 // ── Create surat jalan (delivery order) from a sales order ──
 const createSchema = z.object({
   salesOrderId: z.string().min(1),
+  carrierType: z.enum(["INTERNAL", "VENDOR"]).default("INTERNAL"),
+  // Internal (armada sendiri)
   driverName: z.string().optional(),
   vehicleNo: z.string().optional(),
+  // Vendor (ekspedisi/3PL)
+  carrierVendorId: z.string().optional(),
+  carrierName: z.string().optional(),
+  trackingNo: z.string().optional(),
+  shippingCost: z.coerce.number().nonnegative().default(0),
 });
 router.post(
   "/shipments",
@@ -65,11 +102,24 @@ router.post(
     if (!so) throw ApiError.notFound("Sales order tidak ditemukan");
     if (so.status !== "INVOICED") throw ApiError.badRequest("Hanya order yang sudah difaktur bisa dikirim");
     if (so.shipment) throw ApiError.badRequest("Surat jalan untuk order ini sudah dibuat");
+    if (input.carrierType === "VENDOR" && !input.carrierName && !input.carrierVendorId)
+      throw ApiError.badRequest("Ekspedisi wajib dipilih untuk pengiriman via vendor");
 
     const shipment = await prisma.$transaction(async (tx) => {
       const number = await nextDocNumber(tx, "DO-2026", "DO");
       return tx.shipment.create({
-        data: { number, salesOrderId: so.id, customerId: so.customerId, driverName: input.driverName, vehicleNo: input.vehicleNo },
+        data: {
+          number,
+          salesOrderId: so.id,
+          customerId: so.customerId,
+          carrierType: input.carrierType,
+          carrierVendorId: input.carrierVendorId,
+          carrierName: input.carrierName,
+          trackingNo: input.trackingNo,
+          shippingCost: input.carrierType === "VENDOR" ? input.shippingCost : 0,
+          driverName: input.driverName,
+          vehicleNo: input.vehicleNo,
+        },
         include: { customer: true, salesOrder: { select: { number: true } } },
       });
     });
@@ -89,15 +139,32 @@ router.post(
     if (!ship) throw ApiError.notFound("Pengiriman tidak ditemukan");
     if (ship.status !== "PENDING") throw ApiError.badRequest(`Pengiriman sudah ${ship.status}`);
 
-    const updated = await prisma.shipment.update({
-      where: { id: ship.id },
-      data: {
-        status: "IN_TRANSIT",
-        dispatchedAt: new Date(),
-        lastLat: lat,
-        lastLng: lng,
-        positions: lat != null && lng != null ? { create: { lat, lng, note: "Berangkat dari gudang" } } : undefined,
-      },
+    const updated = await prisma.$transaction(async (tx) => {
+      const u = await tx.shipment.update({
+        where: { id: ship.id },
+        data: {
+          status: "IN_TRANSIT",
+          dispatchedAt: new Date(),
+          lastLat: lat,
+          lastLng: lng,
+          positions: lat != null && lng != null ? { create: { lat, lng, note: "Berangkat dari gudang" } } : undefined,
+        },
+      });
+      // Pengiriman via VENDOR (3PL): akui beban ongkir + hutang ke ekspedisi saat barang diserahkan.
+      //   Dr Beban Ongkos Kirim (6-1100)
+      //     Cr Hutang Usaha (2-1000)
+      if (ship.carrierType === "VENDOR" && Number(ship.shippingCost) > 0) {
+        await postJournal(tx, {
+          memo: `Ongkir ${ship.number} via ${ship.carrierName ?? "ekspedisi"}`,
+          refType: "SHIP_FREIGHT",
+          refId: ship.id,
+          lines: [
+            { accountCode: ACC.FREIGHT_OUT, debit: Number(ship.shippingCost) },
+            { accountCode: ACC.AP, credit: Number(ship.shippingCost) },
+          ],
+        });
+      }
+      return u;
     });
     await audit({ userId: req.user?.sub, action: "DISPATCH", entity: "Shipment", entityId: ship.id, ip: req.ip });
     ok(res, updated);

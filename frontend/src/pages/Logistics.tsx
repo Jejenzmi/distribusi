@@ -1,7 +1,7 @@
 import { useState } from "react";
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { api, unwrap, apiError } from "../lib/api";
-import { Button, Card, Empty, Field, Input, Modal, PageHeader, Select, Table, fmtDate } from "../components/ui";
+import { Button, Card, Empty, Field, Input, Modal, PageHeader, Select, Table, fmtDate, fmtIDR } from "../components/ui";
 import { printSuratJalan } from "../lib/printSuratJalan";
 
 interface Position { id: string; lat: number; lng: number; note?: string; createdAt: string }
@@ -18,6 +18,10 @@ interface Shipment {
   podReceiver?: string;
   podNote?: string;
   podPhotoUrl?: string;
+  carrierType?: string;
+  carrierName?: string;
+  trackingNo?: string;
+  shippingCost?: string;
   customer: { name: string };
   salesOrder: { number: string };
   positions?: Position[];
@@ -49,6 +53,10 @@ export default function Logistics() {
   const [soId, setSoId] = useState("");
   const [driver, setDriver] = useState("");
   const [vehicle, setVehicle] = useState("");
+  const [carrierType, setCarrierType] = useState<"INTERNAL" | "VENDOR">("INTERNAL");
+  const [carrierName, setCarrierName] = useState("");
+  const [trackingNo, setTrackingNo] = useState("");
+  const [shippingCost, setShippingCost] = useState("");
   const [error, setError] = useState("");
 
   const [detailId, setDetailId] = useState<string | null>(null);
@@ -77,9 +85,18 @@ export default function Logistics() {
     }
   }
 
+  const summary = useQuery({ queryKey: ["logistics-summary"], queryFn: () => unwrap<any>(api.get("/logistics/summary")) });
+
   const create = useMutation({
-    mutationFn: () => unwrap(api.post("/logistics/shipments", { salesOrderId: soId, driverName: driver, vehicleNo: vehicle })),
-    onSuccess: () => { invalidate(); setOpenCreate(false); setSoId(""); setDriver(""); setVehicle(""); setError(""); },
+    mutationFn: () => unwrap(api.post("/logistics/shipments", {
+      salesOrderId: soId, carrierType,
+      driverName: carrierType === "INTERNAL" ? driver : undefined,
+      vehicleNo: carrierType === "INTERNAL" ? vehicle : undefined,
+      carrierName: carrierType === "VENDOR" ? carrierName : undefined,
+      trackingNo: carrierType === "VENDOR" ? trackingNo : undefined,
+      shippingCost: carrierType === "VENDOR" ? Number(shippingCost || 0) : 0,
+    })),
+    onSuccess: () => { invalidate(); qc.invalidateQueries({ queryKey: ["logistics-summary"] }); setOpenCreate(false); setSoId(""); setDriver(""); setVehicle(""); setCarrierName(""); setTrackingNo(""); setShippingCost(""); setError(""); },
     onError: (e) => setError(apiError(e)),
   });
   const dispatch = useMutation({
@@ -108,7 +125,32 @@ export default function Logistics() {
 
   return (
     <div>
-      <PageHeader title="Logistik & Ekspedisi" subtitle="Surat jalan · tracking GPS real-time · bukti terima (POD)" action={<Button onClick={() => { setError(""); setOpenCreate(true); }}>+ Surat Jalan</Button>} />
+      <PageHeader title="Logistik & Ekspedisi" subtitle="Internal & vendor (3PL) · tracking · ongkir · POD" action={<Button onClick={() => { setError(""); setOpenCreate(true); }}>+ Surat Jalan</Button>} />
+
+      {summary.data && (
+        <div className="grid grid-cols-2 lg:grid-cols-4 gap-3 mb-5">
+          <div className="rounded-2xl p-4 text-white shadow-md" style={{ background: "linear-gradient(135deg,#0d9488,#0e7490)" }}>
+            <div className="text-xs opacity-90">🚚 Armada Internal</div>
+            <div className="text-2xl font-extrabold">{summary.data.internal.count}</div>
+            <div className="text-[11px] opacity-90">Jalan {summary.data.internal.status.IN_TRANSIT} · Selesai {summary.data.internal.status.DELIVERED}</div>
+          </div>
+          <div className="rounded-2xl p-4 text-white shadow-md" style={{ background: "linear-gradient(135deg,#7c3aed,#9333ea)" }}>
+            <div className="text-xs opacity-90">🏭 Vendor / Ekspedisi</div>
+            <div className="text-2xl font-extrabold">{summary.data.vendor.count}</div>
+            <div className="text-[11px] opacity-90">Jalan {summary.data.vendor.status.IN_TRANSIT} · Selesai {summary.data.vendor.status.DELIVERED}</div>
+          </div>
+          <div className="rounded-2xl p-4 text-white shadow-md" style={{ background: "linear-gradient(135deg,#d97706,#f59e0b)" }}>
+            <div className="text-xs opacity-90">💸 Total Ongkir Vendor</div>
+            <div className="text-2xl font-extrabold">{fmtIDR(summary.data.vendor.totalShippingCost)}</div>
+            <div className="text-[11px] opacity-90">akumulasi beban ongkos kirim</div>
+          </div>
+          <div className="rounded-2xl p-4 text-white shadow-md" style={{ background: "linear-gradient(135deg,#2563eb,#1d4ed8)" }}>
+            <div className="text-xs opacity-90">📦 Status Keseluruhan</div>
+            <div className="text-2xl font-extrabold">{summary.data.delivered}/{summary.data.total}</div>
+            <div className="text-[11px] opacity-90">Menunggu {summary.data.pending} · Jalan {summary.data.inTransit}</div>
+          </div>
+        </div>
+      )}
 
       <Card>
         {shipments.isLoading ? (
@@ -116,13 +158,25 @@ export default function Logistics() {
         ) : !shipments.data?.length ? (
           <Empty msg="Belum ada pengiriman" />
         ) : (
-          <Table head={["No. Surat Jalan", "Order", "Pelanggan", "Driver / Kendaraan", "Status", ""]}>
+          <Table head={["No. Surat Jalan", "Order", "Pelanggan", "Pengangkut", "Status", ""]}>
             {shipments.data.map((s) => (
               <tr key={s.id} className="hover:bg-slate-50">
                 <td className="px-4 py-3 font-medium">{s.number}</td>
                 <td className="px-4 py-3 text-slate-500">{s.salesOrder.number}</td>
                 <td className="px-4 py-3">{s.customer.name}</td>
-                <td className="px-4 py-3 text-slate-600">{s.driverName ?? "-"}<span className="text-slate-400 text-xs ml-1">{s.vehicleNo}</span></td>
+                <td className="px-4 py-3 text-slate-600">
+                  {s.carrierType === "VENDOR" ? (
+                    <div>
+                      <span className="inline-flex items-center px-2 py-0.5 rounded-full text-[11px] font-bold bg-purple-100 text-purple-700">🏭 Vendor</span>
+                      <div className="text-xs mt-0.5">{s.carrierName}{s.trackingNo ? ` · ${s.trackingNo}` : ""}{Number(s.shippingCost) > 0 ? ` · ${fmtIDR(s.shippingCost!)}` : ""}</div>
+                    </div>
+                  ) : (
+                    <div>
+                      <span className="inline-flex items-center px-2 py-0.5 rounded-full text-[11px] font-bold bg-teal-100 text-teal-700">🚚 Internal</span>
+                      <div className="text-xs mt-0.5">{s.driverName ?? "-"}{s.vehicleNo ? ` · ${s.vehicleNo}` : ""}</div>
+                    </div>
+                  )}
+                </td>
                 <td className="px-4 py-3"><StatusBadge s={s.status} /></td>
                 <td className="px-4 py-3 text-right whitespace-nowrap">
                   {s.status === "PENDING" && <Button variant="primary" onClick={() => dispatch.mutate(s.id)} disabled={dispatch.isPending}>Berangkatkan</Button>}
@@ -150,10 +204,37 @@ export default function Logistics() {
               </Select>
             </Field>
             {!deliverable.data?.length && <p className="text-xs text-amber-600">Tidak ada order siap kirim. Konfirmasi sales order dulu di menu Penjualan.</p>}
-            <div className="grid grid-cols-2 gap-3">
-              <Field label="Nama Driver"><Input value={driver} onChange={(e) => setDriver(e.target.value)} /></Field>
-              <Field label="No. Kendaraan"><Input value={vehicle} onChange={(e) => setVehicle(e.target.value)} placeholder="B 1234 XX" /></Field>
-            </div>
+
+            <Field label="Jenis Pengangkut *">
+              <div className="grid grid-cols-2 gap-2">
+                <button type="button" onClick={() => setCarrierType("INTERNAL")}
+                  className={`p-3 rounded-xl border-2 text-left transition ${carrierType === "INTERNAL" ? "border-teal-500 bg-teal-50" : "border-slate-200 hover:border-slate-300"}`}>
+                  <div className="font-semibold text-sm">🚚 Internal</div>
+                  <div className="text-[11px] text-slate-500">Armada sendiri + GPS</div>
+                </button>
+                <button type="button" onClick={() => setCarrierType("VENDOR")}
+                  className={`p-3 rounded-xl border-2 text-left transition ${carrierType === "VENDOR" ? "border-purple-500 bg-purple-50" : "border-slate-200 hover:border-slate-300"}`}>
+                  <div className="font-semibold text-sm">🏭 Vendor (3PL)</div>
+                  <div className="text-[11px] text-slate-500">Ekspedisi + ongkir</div>
+                </button>
+              </div>
+            </Field>
+
+            {carrierType === "INTERNAL" ? (
+              <div className="grid grid-cols-2 gap-3">
+                <Field label="Nama Driver"><Input value={driver} onChange={(e) => setDriver(e.target.value)} /></Field>
+                <Field label="No. Kendaraan"><Input value={vehicle} onChange={(e) => setVehicle(e.target.value)} placeholder="B 1234 XX" /></Field>
+              </div>
+            ) : (
+              <>
+                <div className="grid grid-cols-2 gap-3">
+                  <Field label="Ekspedisi *"><Input value={carrierName} onChange={(e) => setCarrierName(e.target.value)} placeholder="JNE / J&T / dll" /></Field>
+                  <Field label="No. Resi / AWB"><Input value={trackingNo} onChange={(e) => setTrackingNo(e.target.value)} /></Field>
+                </div>
+                <Field label="Ongkos Kirim (Rp)"><Input type="number" value={shippingCost} onChange={(e) => setShippingCost(e.target.value)} placeholder="cth: 25000" /></Field>
+                <p className="text-[11px] text-slate-500">Ongkir akan dijurnal otomatis (Beban Ongkos Kirim → Hutang) saat barang diberangkatkan.</p>
+              </>
+            )}
             {error && <div className="text-sm text-red-600 bg-red-50 rounded-lg px-3 py-2">{error}</div>}
             <div className="flex justify-end gap-2">
               <Button variant="secondary" onClick={() => setOpenCreate(false)}>Batal</Button>

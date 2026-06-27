@@ -12,6 +12,7 @@ export const ACC = {
   SALES_RETURN: "4-2000", // contra-revenue
   COGS: "5-1000",
   OPEX: "6-1000", // Beban Operasional
+  FREIGHT_OUT: "6-1100", // Beban Ongkos Kirim (ekspedisi/3PL)
   RETAINED_EARNINGS: "3-2000", // Laba Ditahan
   VAT_OUT: "2-2000", // PPN Keluaran
   VAT_IN: "1-1400", // PPN Masukan
