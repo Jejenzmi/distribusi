@@ -1,9 +1,15 @@
 import { Router } from "express";
+import { z } from "zod";
+import multer from "multer";
+import bcrypt from "bcryptjs";
 import { prisma } from "../lib/prisma.js";
-import { ok, asyncHandler } from "../lib/http.js";
+import { ok, asyncHandler, ApiError } from "../lib/http.js";
 import { requirePermission } from "../middleware/auth.js";
+import { putObject, getObjectStream, storageEnabled } from "../services/storage.js";
+import { audit } from "../lib/audit.js";
 
 const router = Router();
+const upload = multer({ storage: multer.memoryStorage(), limits: { fileSize: 8 * 1024 * 1024 } });
 
 router.get(
   "/users",
@@ -13,7 +19,84 @@ router.get(
       include: { role: true, branch: true },
       orderBy: { createdAt: "asc" },
     });
-    ok(res, rows.map((u) => ({ id: u.id, username: u.username, fullName: u.fullName, email: u.email, role: u.role.name, isActive: u.isActive })));
+    ok(res, rows.map((u) => ({
+      id: u.id, username: u.username, fullName: u.fullName, email: u.email, phone: u.phone, address: u.address,
+      position: u.position, photoUrl: u.photoUrl, roleId: u.roleId, role: u.role.name,
+      branchId: u.branchId, branch: u.branch?.name ?? null, isActive: u.isActive,
+    })));
+  }),
+);
+
+const userSchema = z.object({
+  username: z.string().min(3),
+  fullName: z.string().min(1),
+  email: z.string().email().optional().or(z.literal("")),
+  phone: z.string().optional(),
+  address: z.string().optional(),
+  position: z.string().optional(),
+  roleId: z.string().min(1),
+  branchId: z.string().nullable().optional(),
+  isActive: z.boolean().optional(),
+  password: z.string().min(6).optional(),
+});
+
+router.post(
+  "/users",
+  requirePermission("admin.users.write"),
+  asyncHandler(async (req, res) => {
+    const input = userSchema.parse(req.body);
+    if (!input.password) throw ApiError.badRequest("Password wajib diisi (min 6 karakter)");
+    if (await prisma.user.findUnique({ where: { username: input.username } })) throw ApiError.badRequest("Username sudah dipakai");
+    const u = await prisma.user.create({
+      data: {
+        username: input.username, fullName: input.fullName, email: input.email || null, phone: input.phone, address: input.address,
+        position: input.position, roleId: input.roleId, branchId: input.branchId || null,
+        passwordHash: await bcrypt.hash(input.password, 10), isActive: input.isActive ?? true,
+      },
+    });
+    await audit({ userId: req.user?.sub, action: "CREATE", entity: "User", entityId: u.id, ip: req.ip });
+    res.status(201);
+    ok(res, { id: u.id });
+  }),
+);
+
+router.put(
+  "/users/:id",
+  requirePermission("admin.users.write"),
+  asyncHandler(async (req, res) => {
+    const input = userSchema.partial().parse(req.body);
+    const data: any = {
+      fullName: input.fullName, email: input.email || null, phone: input.phone, address: input.address,
+      position: input.position, roleId: input.roleId, branchId: input.branchId || null, isActive: input.isActive,
+    };
+    if (input.password) data.passwordHash = await bcrypt.hash(input.password, 10);
+    const u = await prisma.user.update({ where: { id: req.params.id }, data });
+    await audit({ userId: req.user?.sub, action: "UPDATE", entity: "User", entityId: u.id, ip: req.ip });
+    ok(res, { id: u.id });
+  }),
+);
+
+router.post(
+  "/users/:id/photo",
+  requirePermission("admin.users.write"),
+  upload.single("photo"),
+  asyncHandler(async (req, res) => {
+    if (!req.file) throw ApiError.badRequest("File foto tidak ada");
+    if (!storageEnabled) throw ApiError.badRequest("Penyimpanan objek belum aktif");
+    const name = `user/${req.params.id}-${Date.now()}.jpg`;
+    await putObject(name, req.file.buffer, req.file.mimetype);
+    await prisma.user.update({ where: { id: req.params.id }, data: { photoUrl: name } });
+    ok(res, { photoUrl: name });
+  }),
+);
+router.get(
+  "/users/:id/photo",
+  asyncHandler(async (req, res) => {
+    const u = await prisma.user.findUnique({ where: { id: req.params.id } });
+    if (!u?.photoUrl) throw ApiError.notFound("Foto tidak ada");
+    const stream = await getObjectStream(u.photoUrl);
+    res.setHeader("Content-Type", "image/jpeg");
+    stream.pipe(res);
   }),
 );
 

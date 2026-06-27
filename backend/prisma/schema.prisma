@@ -14,6 +14,10 @@ model User {
   username     String    @unique
   email        String?   @unique
   fullName     String
+  phone        String?
+  address      String?
+  position     String?   // jabatan
+  photoUrl     String?   // foto pegawai (object name MinIO)
   passwordHash String
   isActive     Boolean   @default(true)
   roleId       String
@@ -901,6 +905,10 @@ model AppSetting {
   city            String   @default("")
   province        String   @default("")
   postalCode      String   @default("")
+  provinceCode    String?
+  regencyCode     String?
+  districtCode    String?
+  villageCode     String?
   website         String   @default("")
   director        String   @default("") // penanggung jawab / direktur
   businessField   String   @default("") // bidang usaha

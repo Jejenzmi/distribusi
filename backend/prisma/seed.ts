@@ -12,7 +12,7 @@ const PERMISSIONS = [
   "finance.read", "finance.write",
   "reports.read",
   "finance.correction.approve", "purchasing.requisition.approve", // hak persetujuan (atasan)
-  "admin.users.read", "admin.audit.read",
+  "admin.users.read", "admin.users.write", "admin.audit.read",
 ];
 
 const CHART_OF_ACCOUNTS = [

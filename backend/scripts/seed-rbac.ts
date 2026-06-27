@@ -12,7 +12,7 @@ const PERMISSIONS = [
   "finance.read", "finance.write",
   "reports.read",
   "finance.correction.approve", "purchasing.requisition.approve",
-  "admin.users.read", "admin.audit.read",
+  "admin.users.read", "admin.users.write", "admin.audit.read",
 ];
 
 async function main() {

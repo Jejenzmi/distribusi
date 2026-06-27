@@ -2,10 +2,12 @@ import { useEffect, useState } from "react";
 import { useQuery } from "@tanstack/react-query";
 import { api, apiError } from "../lib/api";
 import { Card, PageHeader, Button, Input, Field } from "../components/ui";
+import { AddressPicker } from "../components/AddressPicker";
 import { useAuth } from "../store/auth";
 
 interface Settings {
   companyName: string; npwp: string; address: string; city: string; province: string; postalCode: string;
+  provinceCode?: string; regencyCode?: string; districtCode?: string; villageCode?: string;
   phone: string; email: string; website: string; director: string; businessField: string;
   ppnRate: number; inventoryMethod: "FIFO" | "LIFO" | "AVERAGE";
   fiscalYearStartMonth: number; bookOpenDay: number; bookCloseDay: number; sopText: string;
@@ -65,10 +67,14 @@ export default function SettingsPage() {
           <div className="space-y-3">
             <Field label="Nama Perusahaan"><Input value={form.companyName} disabled={ro} onChange={(e) => set("companyName", e.target.value)} /></Field>
             <Field label="NPWP"><Input value={form.npwp} disabled={ro} placeholder="00.000.000.0-000.000" onChange={(e) => set("npwp", e.target.value)} /></Field>
-            <Field label="Alamat"><Input value={form.address} disabled={ro} onChange={(e) => set("address", e.target.value)} /></Field>
-            <div className="grid grid-cols-3 gap-3">
-              <Field label="Kota"><Input value={form.city} disabled={ro} onChange={(e) => set("city", e.target.value)} /></Field>
-              <Field label="Provinsi"><Input value={form.province} disabled={ro} onChange={(e) => set("province", e.target.value)} /></Field>
+            <Field label="Wilayah (Provinsi → Desa)">
+              <AddressPicker
+                value={{ provinceCode: form.provinceCode, regencyCode: form.regencyCode, districtCode: form.districtCode, villageCode: form.villageCode }}
+                onChange={(patch) => setForm((f) => ({ ...f, ...patch }))}
+              />
+            </Field>
+            <div className="grid grid-cols-2 gap-3">
+              <Field label="Alamat Detail (jalan, no, RT/RW)"><Input value={form.address} disabled={ro} onChange={(e) => set("address", e.target.value)} /></Field>
               <Field label="Kode Pos"><Input value={form.postalCode} disabled={ro} onChange={(e) => set("postalCode", e.target.value)} /></Field>
             </div>
             <div className="grid grid-cols-2 gap-3">

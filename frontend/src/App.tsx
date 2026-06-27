@@ -36,6 +36,7 @@ import Corrections from "./pages/finance/Corrections";
 import BI from "./pages/BI";
 import WMS from "./pages/WMS";
 import Audit from "./pages/Audit";
+import Users from "./pages/Users";
 import SettingsPage from "./pages/Settings";
 
 function Protected({ children }: { children: React.ReactNode }) {
@@ -88,6 +89,7 @@ export default function App() {
         <Route path="/tax" element={<Tax />} />
         <Route path="/risk" element={<Risk />} />
         <Route path="/audit" element={<Audit />} />
+        <Route path="/users" element={<Users />} />
         <Route path="/settings" element={<SettingsPage />} />
       </Route>
       <Route path="*" element={<Navigate to="/" replace />} />
