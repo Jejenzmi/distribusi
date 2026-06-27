@@ -6,7 +6,8 @@ import { notFound, errorHandler } from "./middleware/error.js";
 
 export function createApp() {
   const app = express();
-  app.use(cors({ origin: config.corsOrigin, credentials: true }));
+  // Dev: reflect any origin (web/mobile/desktop clients). Prod: lock to configured origin.
+  app.use(cors({ origin: config.nodeEnv === "development" ? true : config.corsOrigin, credentials: true }));
   app.use(express.json({ limit: "2mb" }));
 
   app.get("/health", (_req, res) => res.json({ status: "ok", service: "erp-distribusi", time: new Date().toISOString() }));

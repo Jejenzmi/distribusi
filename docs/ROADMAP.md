@@ -23,14 +23,15 @@ Status fondasi (build awal) vs cakupan penuh quotation 008/QUO-ZMI/JUN/2026.
 | Keuangan | ✅ | COA, jurnal otomatis berimbang, buku besar/neraca saldo, AR/AP + pembayaran, nota kredit |
 | Dashboard & BI ringkas | ✅ | KPI penjualan, AR/AP, stok menipis, SO terbaru |
 | Portal Mitra | ✅ | Self-service login terpisah (token isolated) — pelanggan/vendor lihat pesanan, faktur, pengiriman, poin mereka sendiri |
+| **Mobile App (Flutter)** | ✅ | App lapangan di `mobile/` — login JWT, dashboard KPI, SFA (kinerja + check-in kunjungan), penjualan, profil |
 
-## 🔜 Belum dibuat (lanjutan sesuai quotation)
+## 🔜 Belum dibuat (penyempurnaan)
 
 | Modul | Prioritas | Ringkas kebutuhan |
 |-------|-----------|-------------------|
-| Gudang (WMS) lanjutan | Tinggi | Zona/Rak/Bin, putaway, picking per DO, QC penerimaan |
+| Gudang (WMS) lanjutan | Sedang | Zona/Rak/Bin, putaway, picking per DO, QC penerimaan |
 | Laporan & BI lengkap | Rendah | Data warehouse, forecasting, export PDF/Excel terjadwal |
-| **Mobile App (Flutter)** | Tinggi | App lapangan: SFA, approval, dashboard, tracking |
+| Mobile — modul lanjutan | Sedang | Approval, logistik/tracking, portal mitra di mobile |
 
 ## Catatan arsitektur
 
