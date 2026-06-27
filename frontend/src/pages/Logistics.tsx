@@ -54,7 +54,7 @@ export default function Logistics() {
   const [driver, setDriver] = useState("");
   const [vehicle, setVehicle] = useState("");
   const [carrierType, setCarrierType] = useState<"INTERNAL" | "VENDOR">("INTERNAL");
-  const [carrierName, setCarrierName] = useState("");
+  const [carrierVendorId, setCarrierVendorId] = useState("");
   const [trackingNo, setTrackingNo] = useState("");
   const [shippingCost, setShippingCost] = useState("");
   const [error, setError] = useState("");
@@ -86,17 +86,18 @@ export default function Logistics() {
   }
 
   const summary = useQuery({ queryKey: ["logistics-summary"], queryFn: () => unwrap<any>(api.get("/logistics/summary")) });
+  const vendors = useQuery({ queryKey: ["vendors"], queryFn: () => unwrap<any[]>(api.get("/master/vendors")), enabled: openCreate });
 
   const create = useMutation({
     mutationFn: () => unwrap(api.post("/logistics/shipments", {
       salesOrderId: soId, carrierType,
-      driverName: carrierType === "INTERNAL" ? driver : undefined,
-      vehicleNo: carrierType === "INTERNAL" ? vehicle : undefined,
-      carrierName: carrierType === "VENDOR" ? carrierName : undefined,
+      driverName: driver || undefined,
+      vehicleNo: vehicle || undefined,
+      carrierVendorId: carrierType === "VENDOR" ? carrierVendorId : undefined,
       trackingNo: carrierType === "VENDOR" ? trackingNo : undefined,
       shippingCost: carrierType === "VENDOR" ? Number(shippingCost || 0) : 0,
     })),
-    onSuccess: () => { invalidate(); qc.invalidateQueries({ queryKey: ["logistics-summary"] }); setOpenCreate(false); setSoId(""); setDriver(""); setVehicle(""); setCarrierName(""); setTrackingNo(""); setShippingCost(""); setError(""); },
+    onSuccess: () => { invalidate(); qc.invalidateQueries({ queryKey: ["logistics-summary"] }); setOpenCreate(false); setSoId(""); setDriver(""); setVehicle(""); setCarrierVendorId(""); setTrackingNo(""); setShippingCost(""); setError(""); },
     onError: (e) => setError(apiError(e)),
   });
   const dispatch = useMutation({
@@ -135,12 +136,12 @@ export default function Logistics() {
             <div className="text-[11px] opacity-90">Jalan {summary.data.internal.status.IN_TRANSIT} · Selesai {summary.data.internal.status.DELIVERED}</div>
           </div>
           <div className="rounded-2xl p-4 text-white shadow-md" style={{ background: "linear-gradient(135deg,#7c3aed,#9333ea)" }}>
-            <div className="text-xs opacity-90">🏭 Vendor / Ekspedisi</div>
+            <div className="text-xs opacity-90">🏭 Forwarder / Transporter</div>
             <div className="text-2xl font-extrabold">{summary.data.vendor.count}</div>
             <div className="text-[11px] opacity-90">Jalan {summary.data.vendor.status.IN_TRANSIT} · Selesai {summary.data.vendor.status.DELIVERED}</div>
           </div>
           <div className="rounded-2xl p-4 text-white shadow-md" style={{ background: "linear-gradient(135deg,#d97706,#f59e0b)" }}>
-            <div className="text-xs opacity-90">💸 Total Ongkir Vendor</div>
+            <div className="text-xs opacity-90">💸 Total Biaya Angkut</div>
             <div className="text-2xl font-extrabold">{fmtIDR(summary.data.vendor.totalShippingCost)}</div>
             <div className="text-[11px] opacity-90">akumulasi beban ongkos kirim</div>
           </div>
@@ -167,8 +168,8 @@ export default function Logistics() {
                 <td className="px-4 py-3 text-slate-600">
                   {s.carrierType === "VENDOR" ? (
                     <div>
-                      <span className="inline-flex items-center px-2 py-0.5 rounded-full text-[11px] font-bold bg-purple-100 text-purple-700">🏭 Vendor</span>
-                      <div className="text-xs mt-0.5">{s.carrierName}{s.trackingNo ? ` · ${s.trackingNo}` : ""}{Number(s.shippingCost) > 0 ? ` · ${fmtIDR(s.shippingCost!)}` : ""}</div>
+                      <span className="inline-flex items-center px-2 py-0.5 rounded-full text-[11px] font-bold bg-purple-100 text-purple-700">🏭 Forwarder</span>
+                      <div className="text-xs mt-0.5">{s.carrierName}{s.vehicleNo ? ` · ${s.vehicleNo}` : ""}{s.trackingNo ? ` · ${s.trackingNo}` : ""}{Number(s.shippingCost) > 0 ? ` · ${fmtIDR(s.shippingCost!)}` : ""}</div>
                     </div>
                   ) : (
                     <div>
@@ -205,34 +206,43 @@ export default function Logistics() {
             </Field>
             {!deliverable.data?.length && <p className="text-xs text-amber-600">Tidak ada order siap kirim. Konfirmasi sales order dulu di menu Penjualan.</p>}
 
-            <Field label="Jenis Pengangkut *">
+            <Field label="Moda Angkutan *">
               <div className="grid grid-cols-2 gap-2">
                 <button type="button" onClick={() => setCarrierType("INTERNAL")}
                   className={`p-3 rounded-xl border-2 text-left transition ${carrierType === "INTERNAL" ? "border-teal-500 bg-teal-50" : "border-slate-200 hover:border-slate-300"}`}>
-                  <div className="font-semibold text-sm">🚚 Internal</div>
-                  <div className="text-[11px] text-slate-500">Armada sendiri + GPS</div>
+                  <div className="font-semibold text-sm">🚚 Armada Internal</div>
+                  <div className="text-[11px] text-slate-500">Truk & driver sendiri + GPS</div>
                 </button>
                 <button type="button" onClick={() => setCarrierType("VENDOR")}
                   className={`p-3 rounded-xl border-2 text-left transition ${carrierType === "VENDOR" ? "border-purple-500 bg-purple-50" : "border-slate-200 hover:border-slate-300"}`}>
-                  <div className="font-semibold text-sm">🏭 Vendor (3PL)</div>
-                  <div className="text-[11px] text-slate-500">Ekspedisi + ongkir</div>
+                  <div className="font-semibold text-sm">🏭 Forwarder / Transporter</div>
+                  <div className="text-[11px] text-slate-500">Pihak ketiga + biaya angkut</div>
                 </button>
               </div>
             </Field>
 
-            {carrierType === "INTERNAL" ? (
-              <div className="grid grid-cols-2 gap-3">
-                <Field label="Nama Driver"><Input value={driver} onChange={(e) => setDriver(e.target.value)} /></Field>
-                <Field label="No. Kendaraan"><Input value={vehicle} onChange={(e) => setVehicle(e.target.value)} placeholder="B 1234 XX" /></Field>
-              </div>
-            ) : (
+            {carrierType === "VENDOR" && (
+              <Field label="Forwarder / Transporter (dari master Vendor) *">
+                <Select value={carrierVendorId} onChange={(e) => setCarrierVendorId(e.target.value)}>
+                  <option value="">— pilih transporter —</option>
+                  {vendors.data?.map((v) => <option key={v.id} value={v.id}>{v.name}</option>)}
+                </Select>
+                <p className="text-[11px] text-slate-400 mt-1">Belum terdaftar? Tambahkan dulu di menu Vendor.</p>
+              </Field>
+            )}
+
+            <div className="grid grid-cols-2 gap-3">
+              <Field label={carrierType === "VENDOR" ? "Driver (dari transporter)" : "Nama Driver"}><Input value={driver} onChange={(e) => setDriver(e.target.value)} /></Field>
+              <Field label={carrierType === "VENDOR" ? "No. Truk / Kendaraan" : "No. Kendaraan"}><Input value={vehicle} onChange={(e) => setVehicle(e.target.value)} placeholder="B 1234 XX" /></Field>
+            </div>
+
+            {carrierType === "VENDOR" && (
               <>
                 <div className="grid grid-cols-2 gap-3">
-                  <Field label="Ekspedisi *"><Input value={carrierName} onChange={(e) => setCarrierName(e.target.value)} placeholder="JNE / J&T / dll" /></Field>
-                  <Field label="No. Resi / AWB"><Input value={trackingNo} onChange={(e) => setTrackingNo(e.target.value)} /></Field>
+                  <Field label="No. SPK / Manifest"><Input value={trackingNo} onChange={(e) => setTrackingNo(e.target.value)} placeholder="SPK/manifest angkut" /></Field>
+                  <Field label="Biaya Angkut (Rp)"><Input type="number" value={shippingCost} onChange={(e) => setShippingCost(e.target.value)} placeholder="cth: 250000" /></Field>
                 </div>
-                <Field label="Ongkos Kirim (Rp)"><Input type="number" value={shippingCost} onChange={(e) => setShippingCost(e.target.value)} placeholder="cth: 25000" /></Field>
-                <p className="text-[11px] text-slate-500">Ongkir akan dijurnal otomatis (Beban Ongkos Kirim → Hutang) saat barang diberangkatkan.</p>
+                <p className="text-[11px] text-slate-500">Biaya angkut dijurnal otomatis (Beban Ongkos Kirim → Hutang ke transporter) saat barang diberangkatkan. GPS tetap bisa dilacak.</p>
               </>
             )}
             {error && <div className="text-sm text-red-600 bg-red-50 rounded-lg px-3 py-2">{error}</div>}

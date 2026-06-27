@@ -102,8 +102,16 @@ router.post(
     if (!so) throw ApiError.notFound("Sales order tidak ditemukan");
     if (so.status !== "INVOICED") throw ApiError.badRequest("Hanya order yang sudah difaktur bisa dikirim");
     if (so.shipment) throw ApiError.badRequest("Surat jalan untuk order ini sudah dibuat");
-    if (input.carrierType === "VENDOR" && !input.carrierName && !input.carrierVendorId)
-      throw ApiError.badRequest("Ekspedisi wajib dipilih untuk pengiriman via vendor");
+    if (input.carrierType === "VENDOR" && !input.carrierVendorId && !input.carrierName)
+      throw ApiError.badRequest("Forwarder/transporter wajib dipilih untuk pengiriman pihak ketiga");
+
+    // Forwarder/transporter diambil dari master Vendor → simpan namanya untuk dokumen.
+    let carrierName = input.carrierName;
+    if (input.carrierType === "VENDOR" && input.carrierVendorId) {
+      const v = await prisma.vendor.findUnique({ where: { id: input.carrierVendorId } });
+      if (!v) throw ApiError.badRequest("Transporter tidak ditemukan di master vendor");
+      carrierName = v.name;
+    }
 
     const shipment = await prisma.$transaction(async (tx) => {
       const number = await nextDocNumber(tx, "DO-2026", "DO");
@@ -113,12 +121,12 @@ router.post(
           salesOrderId: so.id,
           customerId: so.customerId,
           carrierType: input.carrierType,
-          carrierVendorId: input.carrierVendorId,
-          carrierName: input.carrierName,
-          trackingNo: input.trackingNo,
+          carrierVendorId: input.carrierType === "VENDOR" ? input.carrierVendorId : null,
+          carrierName: input.carrierType === "VENDOR" ? carrierName : null,
+          trackingNo: input.trackingNo, // No. SPK / Manifest
           shippingCost: input.carrierType === "VENDOR" ? input.shippingCost : 0,
-          driverName: input.driverName,
-          vehicleNo: input.vehicleNo,
+          driverName: input.driverName, // driver (internal atau dari transporter)
+          vehicleNo: input.vehicleNo, // kendaraan/truk
         },
         include: { customer: true, salesOrder: { select: { number: true } } },
       });
