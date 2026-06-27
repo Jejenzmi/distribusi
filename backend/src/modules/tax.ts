@@ -2,7 +2,7 @@ import { Router } from "express";
 import { z } from "zod";
 import { prisma } from "../lib/prisma.js";
 import { ok, asyncHandler, ApiError } from "../lib/http.js";
-import { generateNsfp, buildCoretaxXml } from "../services/tax.js";
+import { generateNsfp, buildCoretaxXml, digits } from "../services/tax.js";
 import { getSettings } from "../lib/settings.js";
 import { audit } from "../lib/audit.js";
 
@@ -157,31 +157,56 @@ router.get(
 
     const taxInvoices = await prisma.taxInvoice.findMany({
       where: { direction: "OUTPUT", date: range.gte ? { gte: range.gte, lt: range.lt } : undefined },
-      include: { invoice: { include: { salesOrder: { include: { items: { include: { product: { include: { uom: true } } } } } } } } },
+      include: {
+        invoice: {
+          include: {
+            customer: true,
+            salesOrder: { include: { items: { include: { product: { include: { uom: true } } } } } },
+          },
+        },
+      },
       orderBy: { date: "asc" },
     });
     if (taxInvoices.length === 0) throw ApiError.badRequest("Tidak ada faktur keluaran pada periode ini");
 
+    const sellerTin = digits(company.npwp).padStart(16, "0").slice(-16);
+    const sellerIdtku = sellerTin + "000000";
+
     const xml = buildCoretaxXml(
-      { npwp: company.npwp.replace(/[.\-]/g, ""), name: company.companyName },
-      taxInvoices.map((t) => ({
-        nsfp: t.nsfp,
-        date: t.date,
-        trxCode: "04",
-        buyerNpwp: t.partnerNpwp.replace(/[.\-]/g, ""),
-        buyerName: t.partnerName,
-        buyerAddress: null,
-        dpp: Number(t.dpp),
-        ppn: Number(t.ppn),
-        lines: (t.invoice?.salesOrder.items ?? []).map((it) => ({
-          name: it.product.name,
-          unit: it.product.uom?.code ?? "PCS",
-          price: Number(it.price),
-          qty: Number(it.qty),
-          taxBase: Number(it.subtotal),
-          vat: Number(it.subtotal) * 0.11,
-        })),
-      })),
+      { tin: sellerTin },
+      taxInvoices.map((t) => {
+        const cust = t.invoice?.customer;
+        const dpp = Number(t.dpp);
+        const ppn = Number(t.ppn);
+        const rate = dpp > 0 ? Math.round((ppn / dpp) * 100) : 11; // tarif PPN aktual faktur ini
+        const rawBuyer = digits(cust?.npwp ?? t.partnerNpwp);
+        const buyerTin = rawBuyer ? rawBuyer.padStart(16, "0").slice(-16) : "0000000000000000";
+        return {
+          date: t.date,
+          trxCode: "04", // DPP standar; bisa diatur per pelanggan bila perlu
+          refDesc: t.nsfp,
+          sellerIdtku,
+          buyerTin,
+          buyerName: t.partnerName,
+          buyerAddress: cust?.address ?? null,
+          buyerEmail: cust?.email ?? null,
+          buyerIdtku: buyerTin + "000000",
+          lines: (t.invoice?.salesOrder.items ?? []).map((it) => {
+            const taxBase = Number(it.subtotal);
+            return {
+              opt: "A" as const,
+              name: it.product.name,
+              unit: "UM.0001", // kode satuan Coretax (default Buah/Pcs)
+              price: Number(it.price),
+              qty: Number(it.qty),
+              discount: 0,
+              taxBase,
+              vatRate: rate,
+              vat: Math.round((taxBase * rate) / 100),
+            };
+          }),
+        };
+      }),
     );
 
     const fname = `coretax-${req.query.period ?? "all"}.xml`;

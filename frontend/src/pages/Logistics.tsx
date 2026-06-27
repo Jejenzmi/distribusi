@@ -2,6 +2,7 @@ import { useState } from "react";
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { api, unwrap, apiError } from "../lib/api";
 import { Button, Card, Empty, Field, Input, Modal, PageHeader, Select, Table, fmtDate } from "../components/ui";
+import { printSuratJalan } from "../lib/printSuratJalan";
 
 interface Position { id: string; lat: number; lng: number; note?: string; createdAt: string }
 interface Shipment {
@@ -63,6 +64,19 @@ export default function Logistics() {
 
   const invalidate = () => ["shipments", "deliverable", "shipment"].forEach((k) => qc.invalidateQueries({ queryKey: [k] }));
 
+  // Cetak Surat Jalan: ambil detail (berisi item) + profil perusahaan, lalu buka jendela cetak.
+  async function cetak(id: string) {
+    try {
+      const [s, company] = await Promise.all([
+        unwrap<any>(api.get(`/logistics/shipments/${id}`)),
+        unwrap<any>(api.get("/settings")),
+      ]);
+      printSuratJalan(s, company);
+    } catch (e) {
+      alert(apiError(e));
+    }
+  }
+
   const create = useMutation({
     mutationFn: () => unwrap(api.post("/logistics/shipments", { salesOrderId: soId, driverName: driver, vehicleNo: vehicle })),
     onSuccess: () => { invalidate(); setOpenCreate(false); setSoId(""); setDriver(""); setVehicle(""); setError(""); },
@@ -116,6 +130,7 @@ export default function Logistics() {
                     <Button variant="secondary" onClick={() => setTrackFor(s)}>+ GPS</Button>
                     <Button variant="primary" onClick={() => setPodFor(s)}>POD</Button>
                   </>}
+                  <Button variant="secondary" onClick={() => cetak(s.id)}>🖨️ Cetak</Button>
                   <Button variant="ghost" onClick={() => setDetailId(s.id)}>Detail</Button>
                 </td>
               </tr>

@@ -18,76 +18,104 @@ function esc(s: string | null | undefined): string {
   return String(s ?? "").replace(/[<>&'"]/g, (c) => ({ "<": "&lt;", ">": "&gt;", "&": "&amp;", "'": "&apos;", '"': "&quot;" }[c]!));
 }
 
-const num = (n: unknown) => Number(n).toFixed(2);
-const isoDate = (d: Date) => d.toISOString().slice(0, 10);
+/** NPWP/identitas → hanya digit. */
+export function digits(s: string | null | undefined): string {
+  return String(s ?? "").replace(/\D/g, "");
+}
 
-interface XmlLine { name: string; unit: string; price: number; qty: number; taxBase: number; vat: number }
-interface XmlInvoice {
-  nsfp: string;
+/** Rupiah selalu bilangan bulat di XML Coretax (sesuai sample resmi). */
+const money = (n: number) => String(Math.round(Number(n) || 0));
+const qtyStr = (n: number) => String(Number(n) || 0);
+const isoDate = (d: Date) => new Date(d).toISOString().slice(0, 10);
+
+export interface XmlLine {
+  opt?: "A" | "B"; // A = Barang, B = Jasa
+  code?: string; // kode barang/jasa Coretax (default 000000)
+  name: string;
+  unit: string; // kode satuan Coretax (UM.xxxx)
+  price: number;
+  qty: number;
+  discount?: number;
+  taxBase: number; // DPP = harga×qty − diskon
+  vatRate: number; // mis. 11 atau 12
+  vat: number;
+}
+
+export interface XmlInvoice {
   date: Date;
-  trxCode: string;
-  buyerNpwp: string;
+  opt?: string; // Normal | Replacement
+  trxCode: string; // 01..10
+  addInfo?: string;
+  refDesc?: string;
+  sellerIdtku: string; // NPWP(16)+cabang(6) = 22 digit
+  buyerTin: string; // NPWP pembeli 16 digit (0000000000000000 utk non-NPWP)
+  buyerDocument?: string; // TIN | Passport | Other
+  buyerCountry?: string; // kode negara, default IND
   buyerName: string;
   buyerAddress?: string | null;
-  dpp: number;
-  ppn: number;
+  buyerEmail?: string | null;
+  buyerIdtku: string;
   lines: XmlLine[];
 }
 
 /**
- * Build a Coretax bulk e-Faktur XML for OUTPUT (faktur keluaran) invoices.
- * Element names follow the DJP Coretax TaxInvoiceBulk schema (representative).
+ * Bangun XML bulk e-Faktur Pajak Keluaran (PK) untuk import ke Coretax.
+ * Struktur & nama elemen mengikuti PERSIS "Sample Faktur PK Template v.1.4"
+ * (TaxInvoiceBulk → ListOfTaxInvoice → TaxInvoice → ListOfGoodService).
  */
-export function buildCoretaxXml(company: { npwp: string; name: string }, invoices: XmlInvoice[]): string {
-  const items = invoices
+export function buildCoretaxXml(seller: { tin: string }, invoices: XmlInvoice[]): string {
+  const taxInvoices = invoices
     .map((inv) => {
       const goods = inv.lines
         .map(
-          (l) => `        <GoodService>
-          <Opt>A</Opt>
-          <Code>000000</Code>
-          <Name>${esc(l.name)}</Name>
-          <Unit>UM.0018</Unit>
-          <Price>${num(l.price)}</Price>
-          <Qty>${num(l.qty)}</Qty>
-          <TotalDiscount>0.00</TotalDiscount>
-          <TaxBase>${num(l.taxBase)}</TaxBase>
-          <OtherTaxBase>${num((l.taxBase * 11) / 12)}</OtherTaxBase>
-          <VATRate>12</VATRate>
-          <VAT>${num(l.vat)}</VAT>
-          <STLGRate>0</STLGRate>
-          <STLG>0.00</STLG>
-        </GoodService>`,
+          (l) => `				<GoodService>
+					<Opt>${l.opt ?? "A"}</Opt>
+					<Code>${esc(l.code ?? "000000")}</Code>
+					<Name>${esc(l.name)}</Name>
+					<Unit>${esc(l.unit)}</Unit>
+					<Price>${money(l.price)}</Price>
+					<Qty>${qtyStr(l.qty)}</Qty>
+					<TotalDiscount>${money(l.discount ?? 0)}</TotalDiscount>
+					<TaxBase>${money(l.taxBase)}</TaxBase>
+					<OtherTaxBase>${money(l.taxBase)}</OtherTaxBase>
+					<VATRate>${Math.round(l.vatRate)}</VATRate>
+					<VAT>${money(l.vat)}</VAT>
+					<STLGRate>0</STLGRate>
+					<STLG>0</STLG>
+				</GoodService>`,
         )
         .join("\n");
-      return `    <TaxInvoice>
-      <TaxInvoiceDate>${isoDate(inv.date)}</TaxInvoiceDate>
-      <TaxInvoiceOpt>Normal</TaxInvoiceOpt>
-      <TrxCode>${esc(inv.trxCode)}</TrxCode>
-      <AddInfo></AddInfo>
-      <CustomDoc></CustomDoc>
-      <RefDesc>${esc(inv.nsfp)}</RefDesc>
-      <FacilityStamp></FacilityStamp>
-      <SellerIDTKU>${esc(company.npwp)}000000</SellerIDTKU>
-      <BuyerTin>${esc(inv.buyerNpwp)}</BuyerTin>
-      <BuyerDocument>TIN</BuyerDocument>
-      <BuyerCountry>IDN</BuyerCountry>
-      <BuyerDocumentNumber></BuyerDocumentNumber>
-      <BuyerName>${esc(inv.buyerName)}</BuyerName>
-      <BuyerAdress>${esc(inv.buyerAddress)}</BuyerAdress>
-      <BuyerIDTKU>${esc(inv.buyerNpwp)}000000</BuyerIDTKU>
-      <ListOfGoodService>
+
+      return `		<TaxInvoice>
+			<TaxInvoiceDate>${isoDate(inv.date)}</TaxInvoiceDate>
+			<TaxInvoiceOpt>${esc(inv.opt ?? "Normal")}</TaxInvoiceOpt>
+			<TrxCode>${esc(inv.trxCode)}</TrxCode>
+			<AddInfo>${esc(inv.addInfo)}</AddInfo>
+			<CustomDoc></CustomDoc>
+			<CustomDocMonthYear></CustomDocMonthYear>
+			<RefDesc>${esc(inv.refDesc)}</RefDesc>
+			<FacilityStamp></FacilityStamp>
+			<SellerIDTKU>${esc(inv.sellerIdtku)}</SellerIDTKU>
+			<BuyerTin>${esc(inv.buyerTin)}</BuyerTin>
+			<BuyerDocument>${esc(inv.buyerDocument ?? "TIN")}</BuyerDocument>
+			<BuyerCountry>${esc(inv.buyerCountry ?? "IND")}</BuyerCountry>
+			<BuyerDocumentNumber></BuyerDocumentNumber>
+			<BuyerName>${esc(inv.buyerName)}</BuyerName>
+			<BuyerAdress>${esc(inv.buyerAddress)}</BuyerAdress>
+			<BuyerEmail>${esc(inv.buyerEmail)}</BuyerEmail>
+			<BuyerIDTKU>${esc(inv.buyerIdtku)}</BuyerIDTKU>
+			<ListOfGoodService>
 ${goods}
-      </ListOfGoodService>
-    </TaxInvoice>`;
+			</ListOfGoodService>
+		</TaxInvoice>`;
     })
     .join("\n");
 
-  return `<?xml version="1.0" encoding="UTF-8"?>
-<TaxInvoiceBulk xmlns:xsi="http://www.w3.org/2001/XMLSchema-instance">
-  <TIN>${esc(company.npwp)}</TIN>
-  <ListOfTaxInvoice>
-${items}
-  </ListOfTaxInvoice>
+  return `<?xml version="1.0" encoding="utf-8" ?>
+<TaxInvoiceBulk xmlns:xsi="http://www.w3.org/2001/XMLSchema-instance" xsi:noNamespaceSchemaLocation="TaxInvoice.xsd">
+	<TIN>${esc(seller.tin)}</TIN>
+	<ListOfTaxInvoice>
+${taxInvoices}
+	</ListOfTaxInvoice>
 </TaxInvoiceBulk>`;
 }

@@ -6,10 +6,10 @@ import { useAuth } from "../store/auth";
 
 interface Settings {
   companyName: string; npwp: string; address: string; phone: string; email: string;
-  ppnRate: number; sopText: string;
+  ppnRate: number; inventoryMethod: "AVERAGE" | "LAST"; sopText: string;
 }
 
-const EMPTY: Settings = { companyName: "", npwp: "", address: "", phone: "", email: "", ppnRate: 0.11, sopText: "" };
+const EMPTY: Settings = { companyName: "", npwp: "", address: "", phone: "", email: "", ppnRate: 0.11, inventoryMethod: "AVERAGE", sopText: "" };
 
 export default function SettingsPage() {
   const isAdmin = useAuth((s) => s.user?.role === "admin");
@@ -75,6 +75,18 @@ export default function SettingsPage() {
                 onChange={(e) => set("ppnRate", (Number(e.target.value) || 0) / 100)} />
             </Field>
             <p className="text-xs text-slate-500 mt-2">Berlaku otomatis untuk faktur penjualan & pembelian baru (yang ber-PPN). Saat ini: <b>{(form.ppnRate * 100).toFixed(1)}%</b>.</p>
+
+            <div className="mt-5 pt-4 border-t border-slate-100">
+              <Field label="Metode Persediaan (penilaian HPP)">
+                <select value={form.inventoryMethod} disabled={ro}
+                  onChange={(e) => set("inventoryMethod", e.target.value)}
+                  className="w-full px-3 py-2.5 rounded-xl border-2 border-slate-200 text-sm bg-white focus:outline-none focus:ring-4 focus:ring-teal-500/10 focus:border-teal-500 transition disabled:bg-slate-50">
+                  <option value="AVERAGE">Rata-rata Bergerak (Moving Average) — disarankan</option>
+                  <option value="LAST">Harga Beli Terakhir (Standard/Last)</option>
+                </select>
+              </Field>
+              <p className="text-xs text-slate-500 mt-2">Dipakai saat penerimaan barang untuk menghitung harga pokok (HPP) yang akan membebani penjualan. <b>{form.inventoryMethod === "AVERAGE" ? "Rata-rata tertimbang dari stok lama + penerimaan baru." : "Harga pokok = harga pembelian terakhir."}</b></p>
+            </div>
           </Card>
 
           <Card className="p-6">
