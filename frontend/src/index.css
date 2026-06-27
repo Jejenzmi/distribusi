@@ -11,11 +11,23 @@ html {
 
 body {
   margin: 0;
-  background: #f1f5f9;
   color: #0f172a;
   -webkit-font-smoothing: antialiased;
   text-rendering: optimizeLegibility;
+  /* latar lembut bergradien — tidak datar */
+  background:
+    radial-gradient(1200px 600px at 100% -10%, rgba(45, 212, 191, 0.10), transparent 60%),
+    radial-gradient(1000px 500px at -10% 110%, rgba(59, 130, 246, 0.10), transparent 55%),
+    #eef2f8;
 }
 
-/* Tombol & input dengan sentuhan lebih lega */
 button { cursor: pointer; }
+
+/* Transisi masuk antar halaman */
+.page-fade { animation: pagefade 0.32s cubic-bezier(0.16, 1, 0.3, 1); }
+@keyframes pagefade { from { opacity: 0; transform: translateY(8px); } to { opacity: 1; transform: none; } }
+
+/* Scrollbar lebih halus */
+::-webkit-scrollbar { width: 10px; height: 10px; }
+::-webkit-scrollbar-thumb { background: #cbd5e1; border-radius: 9999px; border: 2px solid transparent; background-clip: content-box; }
+::-webkit-scrollbar-thumb:hover { background: #94a3b8; background-clip: content-box; }
