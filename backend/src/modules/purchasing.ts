@@ -5,6 +5,7 @@ import { ok, asyncHandler, ApiError } from "../lib/http.js";
 import { nextDocNumber } from "../lib/sequence.js";
 import { moveStock } from "../services/inventory.js";
 import { postJournal, ACC } from "../services/accounting.js";
+import { factorToBase } from "../lib/uom.js";
 import { audit } from "../lib/audit.js";
 
 const router = Router();
@@ -12,8 +13,9 @@ const VAT_RATE = 0.11;
 
 const itemSchema = z.object({
   productId: z.string().min(1),
-  qty: z.coerce.number().positive(),
-  price: z.coerce.number().nonnegative(),
+  qty: z.coerce.number().positive(), // dalam satuan `uomId` (default: satuan dasar)
+  uomId: z.string().optional(),
+  price: z.coerce.number().nonnegative(), // per satuan dasar
 });
 const createSchema = z.object({
   vendorId: z.string().min(1),
@@ -53,7 +55,12 @@ router.post(
   "/orders",
   asyncHandler(async (req, res) => {
     const input = createSchema.parse(req.body);
-    const subtotal = input.items.reduce((s, i) => s + i.qty * i.price, 0);
+    const lines = [];
+    for (const i of input.items) {
+      const qtyBase = i.qty * (await factorToBase(prisma, i.productId, i.uomId));
+      lines.push({ productId: i.productId, qty: qtyBase, price: i.price, subtotal: qtyBase * i.price });
+    }
+    const subtotal = lines.reduce((s, i) => s + i.subtotal, 0);
     const taxAmount = input.withTax ? subtotal * VAT_RATE : 0;
 
     const order = await prisma.$transaction(async (tx) => {
@@ -67,14 +74,7 @@ router.post(
           subtotal,
           taxAmount,
           total: subtotal + taxAmount,
-          items: {
-            create: input.items.map((i) => ({
-              productId: i.productId,
-              qty: i.qty,
-              price: i.price,
-              subtotal: i.qty * i.price,
-            })),
-          },
+          items: { create: lines },
         },
         include: { items: true, vendor: true },
       });

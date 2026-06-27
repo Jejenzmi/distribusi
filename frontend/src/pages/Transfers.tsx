@@ -2,6 +2,7 @@ import { useState } from "react";
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { api, unwrap, apiError } from "../lib/api";
 import { useOptions } from "../components/CrudPage";
+import { UomSelect } from "../components/UomSelect";
 import { Button, Card, Empty, Field, Input, Modal, PageHeader, Select, Table, fmtIDR, fmtDate } from "../components/ui";
 
 interface TItem { id: string; qty: string; cost: string; subtotal: string; product: { name: string; sku: string } }
@@ -18,7 +19,7 @@ interface Transfer {
   toWarehouse: { code: string; name: string; branch?: { name: string } };
   items?: TItem[];
 }
-interface Line { productId: string; qty: number }
+interface Line { productId: string; qty: number; uomId?: string }
 
 const ST: Record<string, { label: string; cls: string }> = {
   REQUESTED: { label: "Diajukan", cls: "bg-slate-100 text-slate-600" },
@@ -50,7 +51,7 @@ export default function Transfers() {
   const invalidate = () => ["transfers", "transfer", "stock", "ledger"].forEach((k) => qc.invalidateQueries({ queryKey: [k] }));
 
   const create = useMutation({
-    mutationFn: () => unwrap(api.post("/transfers", { fromWarehouseId: from, toWarehouseId: to, note, items: lines.filter((l) => l.productId && l.qty > 0) })),
+    mutationFn: () => unwrap(api.post("/transfers", { fromWarehouseId: from, toWarehouseId: to, note, items: lines.filter((l) => l.productId && l.qty > 0).map((l) => ({ productId: l.productId, qty: l.qty, uomId: l.uomId || undefined })) })),
     onSuccess: () => { invalidate(); setOpen(false); setFrom(""); setTo(""); setNote(""); setLines([{ productId: "", qty: 1 }]); setError(""); },
     onError: (e) => setError(apiError(e)),
   });
@@ -118,6 +119,7 @@ export default function Transfers() {
                     {products.data?.map((p) => <option key={p.id} value={p.id}>{p.name}</option>)}
                   </Select>
                   <Input className="w-20" type="number" value={l.qty} onChange={(e) => setLines(lines.map((x, idx) => idx === i ? { ...x, qty: Number(e.target.value) } : x))} />
+                  <UomSelect productId={l.productId} value={l.uomId ?? ""} onChange={(u) => setLines(lines.map((x, idx) => idx === i ? { ...x, uomId: u } : x))} className="w-24" />
                   <button onClick={() => setLines(lines.filter((_, idx) => idx !== i))} className="text-red-400 hover:text-red-600 px-1">×</button>
                 </div>
               ))}

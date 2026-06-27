@@ -5,6 +5,7 @@ import { ok, asyncHandler, ApiError } from "../lib/http.js";
 import { nextDocNumber } from "../lib/sequence.js";
 import { moveStock } from "../services/inventory.js";
 import { postJournal, ACC } from "../services/accounting.js";
+import { factorToBase } from "../lib/uom.js";
 import { audit } from "../lib/audit.js";
 
 const router = Router();
@@ -47,7 +48,7 @@ const createSchema = z.object({
   fromWarehouseId: z.string().min(1),
   toWarehouseId: z.string().min(1),
   note: z.string().optional(),
-  items: z.array(z.object({ productId: z.string().min(1), qty: z.coerce.number().positive() })).min(1),
+  items: z.array(z.object({ productId: z.string().min(1), qty: z.coerce.number().positive(), uomId: z.string().optional() })).min(1),
 });
 
 router.post(
@@ -59,12 +60,14 @@ router.post(
     const byId = new Map(products.map((p) => [p.id, p]));
 
     let totalCost = 0;
-    const items = input.items.map((i) => {
+    const items = [];
+    for (const i of input.items) {
       const cost = Number(byId.get(i.productId)?.costPrice ?? 0);
-      const subtotal = i.qty * cost;
+      const qtyBase = i.qty * (await factorToBase(prisma, i.productId, i.uomId));
+      const subtotal = qtyBase * cost;
       totalCost += subtotal;
-      return { productId: i.productId, qty: i.qty, cost, subtotal };
-    });
+      items.push({ productId: i.productId, qty: qtyBase, cost, subtotal });
+    }
 
     const transfer = await prisma.$transaction(async (tx) => {
       const number = await nextDocNumber(tx, "TF-2026", "TF");

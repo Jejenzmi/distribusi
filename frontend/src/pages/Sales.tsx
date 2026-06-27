@@ -2,6 +2,7 @@ import { useState } from "react";
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { api, unwrap, apiError } from "../lib/api";
 import { useOptions } from "../components/CrudPage";
+import { UomSelect } from "../components/UomSelect";
 import { Button, Card, Empty, Field, Input, Modal, PageHeader, Select, Table, Badge, fmtIDR, fmtDate } from "../components/ui";
 
 interface Order {
@@ -13,7 +14,7 @@ interface Order {
   customer: { name: string };
   invoice?: { number: string } | null;
 }
-interface Line { productId: string; qty: number; price: number }
+interface Line { productId: string; qty: number; price: number; uomId?: string }
 
 export default function Sales() {
   const qc = useQueryClient();
@@ -33,7 +34,7 @@ export default function Sales() {
   const orders = useQuery({ queryKey: ["sales-orders"], queryFn: () => unwrap<Order[]>(api.get("/sales/orders")) });
 
   const create = useMutation({
-    mutationFn: () => unwrap(api.post("/sales/orders", { customerId, warehouseId, salesmanId: salesmanId || undefined, withTax, items: lines.filter((l) => l.productId && l.qty > 0) })),
+    mutationFn: () => unwrap(api.post("/sales/orders", { customerId, warehouseId, salesmanId: salesmanId || undefined, withTax, items: lines.filter((l) => l.productId && l.qty > 0).map((l) => ({ productId: l.productId, qty: l.qty, price: l.price, uomId: l.uomId || undefined })) })),
     onSuccess: () => {
       qc.invalidateQueries({ queryKey: ["sales-orders"] });
       setOpen(false);
@@ -142,6 +143,7 @@ export default function Sales() {
                   </Select>
                   <Input className="w-16" type="number" value={l.qty} onChange={(e) => setLine(i, { qty: Number(e.target.value) })} />
                   <Input className="w-28" type="number" value={l.price} onChange={(e) => setLine(i, { price: Number(e.target.value) })} />
+                  <UomSelect productId={l.productId} value={l.uomId ?? ""} onChange={(u) => setLine(i, { uomId: u })} className="w-24" />
                   <button onClick={() => setLines(lines.filter((_, idx) => idx !== i))} className="text-red-400 hover:text-red-600 px-1">×</button>
                 </div>
               ))}
