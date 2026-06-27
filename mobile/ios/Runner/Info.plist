@@ -45,5 +45,11 @@
 	<true/>
 	<key>UIApplicationSupportsIndirectInputEvents</key>
 	<true/>
+	<key>NSLocationWhenInUseUsageDescription</key>
+	<string>Aplikasi memerlukan lokasi untuk check-in kunjungan & pelacakan pengiriman.</string>
+	<key>NSCameraUsageDescription</key>
+	<string>Aplikasi memerlukan kamera untuk foto bukti kunjungan & bukti terima (POD).</string>
+	<key>NSPhotoLibraryUsageDescription</key>
+	<string>Aplikasi memerlukan akses galeri untuk melampirkan foto.</string>
 </dict>
 </plist>

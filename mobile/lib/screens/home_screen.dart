@@ -4,6 +4,7 @@ import '../util.dart';
 import 'dashboard_screen.dart';
 import 'sfa_screen.dart';
 import 'orders_screen.dart';
+import 'tracking_screen.dart';
 import 'profile_screen.dart';
 
 class _Tab {
@@ -31,6 +32,8 @@ class _HomeScreenState extends State<HomeScreen> {
         const _Tab(DashboardScreen(), Icons.dashboard_outlined, Icons.dashboard, 'Dashboard'),
       const _Tab(SfaScreen(), Icons.assignment_ind_outlined, Icons.assignment_ind, 'SFA'),
       const _Tab(OrdersScreen(), Icons.shopping_cart_outlined, Icons.shopping_cart, 'Penjualan'),
+      if (!isSalesman)
+        const _Tab(TrackingScreen(), Icons.map_outlined, Icons.map, 'Lacak'),
       const _Tab(ProfileScreen(), Icons.person_outline, Icons.person, 'Profil'),
     ];
   }

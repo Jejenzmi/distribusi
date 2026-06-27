@@ -1,7 +1,10 @@
+import 'dart:typed_data';
 import 'package:flutter/material.dart';
+import 'package:image_picker/image_picker.dart';
 import '../api.dart';
 import '../auth.dart';
 import '../util.dart';
+import '../services/location.dart';
 
 const _period = '2026-06';
 
@@ -164,6 +167,34 @@ class _CheckInSheetState extends State<_CheckInSheet> {
   bool _saving = false;
   String? _error;
 
+  LocationResult? _loc;
+  bool _gettingLoc = false;
+  Uint8List? _photo;
+
+  Future<void> _captureGps() async {
+    setState(() => _gettingLoc = true);
+    try {
+      final loc = await getCurrentLocation();
+      setState(() => _loc = loc);
+    } catch (e) {
+      setState(() => _error = e.toString());
+    } finally {
+      if (mounted) setState(() => _gettingLoc = false);
+    }
+  }
+
+  Future<void> _takePhoto() async {
+    try {
+      final x = await ImagePicker().pickImage(source: ImageSource.camera, maxWidth: 1024, imageQuality: 70);
+      if (x != null) {
+        final bytes = await x.readAsBytes();
+        setState(() => _photo = bytes);
+      }
+    } catch (e) {
+      setState(() => _error = e.toString());
+    }
+  }
+
   static const _purposes = {
     'KANVASING': 'Kanvasing',
     'TAKING_ORDER': 'Taking Order',
@@ -198,6 +229,8 @@ class _CheckInSheetState extends State<_CheckInSheet> {
         'customerName': _customer.text,
         'purpose': _purpose,
         'result': _result.text,
+        if (_loc != null) 'lat': _loc!.lat,
+        if (_loc != null) 'lng': _loc!.lng,
       });
       if (mounted) Navigator.pop(context, true);
     } catch (e) {
@@ -260,6 +293,42 @@ class _CheckInSheetState extends State<_CheckInSheet> {
             controller: _result,
             decoration: const InputDecoration(labelText: 'Hasil', border: OutlineInputBorder()),
           ),
+          const SizedBox(height: 12),
+          Row(
+            children: [
+              Expanded(
+                child: OutlinedButton.icon(
+                  onPressed: _gettingLoc ? null : _captureGps,
+                  icon: _gettingLoc
+                      ? const SizedBox(width: 16, height: 16, child: CircularProgressIndicator(strokeWidth: 2))
+                      : Icon(_loc != null ? Icons.check_circle : Icons.my_location, color: _loc != null ? Colors.green : null),
+                  label: Text(_loc != null ? 'Lokasi ✓' : 'Ambil GPS'),
+                ),
+              ),
+              const SizedBox(width: 10),
+              Expanded(
+                child: OutlinedButton.icon(
+                  onPressed: _takePhoto,
+                  icon: Icon(_photo != null ? Icons.check_circle : Icons.camera_alt, color: _photo != null ? Colors.green : null),
+                  label: Text(_photo != null ? 'Foto ✓' : 'Foto'),
+                ),
+              ),
+            ],
+          ),
+          if (_loc != null)
+            Padding(
+              padding: const EdgeInsets.only(top: 8),
+              child: Text('📍 ${_loc!.lat.toStringAsFixed(5)}, ${_loc!.lng.toStringAsFixed(5)} (±${_loc!.accuracy.toStringAsFixed(0)} m)',
+                  style: const TextStyle(fontSize: 12, color: Colors.grey)),
+            ),
+          if (_photo != null)
+            Padding(
+              padding: const EdgeInsets.only(top: 8),
+              child: ClipRRect(
+                borderRadius: BorderRadius.circular(8),
+                child: Image.memory(_photo!, height: 90, width: double.infinity, fit: BoxFit.cover),
+              ),
+            ),
           if (_error != null) ...[
             const SizedBox(height: 10),
             Text(_error!, style: TextStyle(color: Colors.red.shade700, fontSize: 13)),
