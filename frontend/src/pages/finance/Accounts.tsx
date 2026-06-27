@@ -19,7 +19,7 @@ export default function Accounts() {
   return (
     <CrudPage<Account>
       title="Chart of Accounts"
-      subtitle="Daftar akun buku besar (PSAK)"
+      subtitle="Akun buku besar (PSAK) — kode OTOMATIS sesuai tipe (1·Aset 2·Kewajiban 3·Ekuitas 4·Pendapatan 6·Beban)"
       endpoint="/finance/accounts"
       queryKey="accounts"
       columns={[
@@ -28,9 +28,8 @@ export default function Accounts() {
         { header: "Tipe", render: (r) => TYPES.find((t) => t.value === r.type)?.label ?? r.type },
       ]}
       fields={[
-        { name: "code", label: "Kode Akun", required: true, editable: false },
+        { name: "type", label: "Tipe Akun (kode dibuat otomatis)", type: "select", required: true, editable: false, options: TYPES },
         { name: "name", label: "Nama Akun", required: true },
-        { name: "type", label: "Tipe", type: "select", required: true, editable: false, options: TYPES },
       ]}
     />
   );

@@ -8,7 +8,36 @@ import { audit } from "../lib/audit.js";
 
 const router = Router();
 
-// ── Chart of Accounts ──
+// ── Chart of Accounts: buat akun dengan KODE OTOMATIS sesuai tipe ──
+const ACC_PREFIX: Record<string, string> = { ASSET: "1", LIABILITY: "2", EQUITY: "3", REVENUE: "4", EXPENSE: "6" };
+router.post(
+  "/accounts",
+  asyncHandler(async (req, res) => {
+    const input = z.object({
+      name: z.string().min(1),
+      type: z.enum(["ASSET", "LIABILITY", "EQUITY", "REVENUE", "EXPENSE"]),
+      code: z.string().optional(), // boleh kosong → otomatis
+    }).parse(req.body);
+
+    let code = input.code?.trim();
+    if (!code) {
+      const prefix = ACC_PREFIX[input.type];
+      const existing = await prisma.account.findMany({ where: { code: { startsWith: `${prefix}-` } }, select: { code: true } });
+      let max = 0;
+      for (const a of existing) { const n = parseInt(a.code.split("-")[1] ?? "0", 10); if (!isNaN(n) && n > max) max = n; }
+      let next = (max >= 1000 ? max : 900) + 100; // mulai prefix-1000, naik 100
+      while (await prisma.account.findUnique({ where: { code: `${prefix}-${next}` } })) next += 100;
+      code = `${prefix}-${next}`;
+    } else if (await prisma.account.findUnique({ where: { code } })) {
+      throw ApiError.badRequest("Kode akun sudah dipakai");
+    }
+    const acc = await prisma.account.create({ data: { code, name: input.name, type: input.type } });
+    await audit({ userId: req.user?.sub, action: "CREATE", entity: "Account", entityId: acc.id, after: acc, ip: req.ip });
+    res.status(201);
+    ok(res, acc);
+  }),
+);
+
 router.use(
   "/accounts",
   crudRouter({

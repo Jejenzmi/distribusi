@@ -11,6 +11,7 @@ const PERMISSIONS = [
   "purchasing.read", "purchasing.write",
   "finance.read", "finance.write",
   "reports.read",
+  "finance.correction.approve", "purchasing.requisition.approve", // hak persetujuan (atasan)
   "admin.users.read", "admin.audit.read",
 ];
 
@@ -59,31 +60,32 @@ async function main() {
     create: { name: "salesman", description: "Sales lapangan (akses terbatas: SFA & penjualan sendiri)" },
     update: {},
   });
-  // staff gets read + sales/purchasing/inventory write
+  // Manager/Atasan: di atas staff — bisa MENYETUJUI (koreksi jurnal, PR) + akses operasional & keuangan.
+  const managerRole = await prisma.role.upsert({
+    where: { name: "manager" },
+    create: { name: "manager", description: "Manajer/Atasan (persetujuan koreksi & PR)" },
+    update: { description: "Manajer/Atasan (persetujuan koreksi & PR)" },
+  });
+
+  // Hierarki akses: admin > manager > staff > salesman
+  // staff (operasional): mengajukan, input transaksi — TANPA hak approve
   const staffCodes = new Set(["master.read", "inventory.read", "inventory.write", "sales.read", "sales.write", "purchasing.read", "purchasing.write", "finance.read", "reports.read"]);
+  // manager (atasan): semua staff + finance.write + hak APPROVE
+  const managerCodes = new Set([...staffCodes, "master.write", "finance.write", "finance.correction.approve", "purchasing.requisition.approve"]);
   // salesman: hanya penjualan + lihat master produk
   const salesmanCodes = new Set(["master.read", "sales.read", "sales.write"]);
+  const grant = async (roleId: string, codes: Set<string>) => {
+    for (const p of allPerms) {
+      if (!codes.has(p.code)) continue;
+      await prisma.rolePermission.upsert({ where: { roleId_permissionId: { roleId, permissionId: p.id } }, create: { roleId, permissionId: p.id }, update: {} });
+    }
+  };
   for (const p of allPerms) {
-    await prisma.rolePermission.upsert({
-      where: { roleId_permissionId: { roleId: adminRole.id, permissionId: p.id } },
-      create: { roleId: adminRole.id, permissionId: p.id },
-      update: {},
-    });
-    if (staffCodes.has(p.code)) {
-      await prisma.rolePermission.upsert({
-        where: { roleId_permissionId: { roleId: staffRole.id, permissionId: p.id } },
-        create: { roleId: staffRole.id, permissionId: p.id },
-        update: {},
-      });
-    }
-    if (salesmanCodes.has(p.code)) {
-      await prisma.rolePermission.upsert({
-        where: { roleId_permissionId: { roleId: salesmanRole.id, permissionId: p.id } },
-        create: { roleId: salesmanRole.id, permissionId: p.id },
-        update: {},
-      });
-    }
+    await prisma.rolePermission.upsert({ where: { roleId_permissionId: { roleId: adminRole.id, permissionId: p.id } }, create: { roleId: adminRole.id, permissionId: p.id }, update: {} });
   }
+  await grant(managerRole.id, managerCodes);
+  await grant(staffRole.id, staffCodes);
+  await grant(salesmanRole.id, salesmanCodes);
 
   // Branch + Warehouses
   const branch = await prisma.branch.upsert({
@@ -132,6 +134,11 @@ async function main() {
     where: { username: "admin" },
     create: { username: "admin", fullName: "Administrator", email: "admin@erp.local", passwordHash, roleId: adminRole.id, branchId: branch.id },
     update: { passwordHash, roleId: adminRole.id },
+  });
+  await prisma.user.upsert({
+    where: { username: "manager" },
+    create: { username: "manager", fullName: "Manajer Operasional", email: "manager@erp.local", passwordHash: await bcrypt.hash("manager123", 10), roleId: managerRole.id, branchId: branch.id },
+    update: { roleId: managerRole.id },
   });
   await prisma.user.upsert({
     where: { username: "staff" },
