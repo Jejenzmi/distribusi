@@ -141,6 +141,7 @@ model Product {
   poItems     PurchaseOrderItem[]
   returnItems SalesReturnItem[]
   transferItems StockTransferItem[]
+  purchaseReturnItems PurchaseReturnItem[]
   createdAt   DateTime         @default(now())
   updatedAt   DateTime         @updatedAt
 }
@@ -214,6 +215,8 @@ model Vendor {
   isActive  Boolean         @default(true)
   orders    PurchaseOrder[]
   bills     Bill[]
+  returns   PurchaseReturn[]
+  debitNotes DebitNote[]
   createdAt DateTime        @default(now())
 }
 
@@ -291,6 +294,7 @@ model PurchaseOrder {
   note        String?
   items       PurchaseOrderItem[]
   bill        Bill?
+  returns     PurchaseReturn[]
   createdAt   DateTime            @default(now())
   updatedAt   DateTime            @updatedAt
 }
@@ -317,6 +321,7 @@ model Bill {
   dueDate         DateTime?
   total           Decimal       @db.Decimal(18, 2)
   paidAmount      Decimal       @default(0) @db.Decimal(18, 2)
+  debitedAmount   Decimal       @default(0) @db.Decimal(18, 2) // dikurangi nota debit retur
   status          String        @default("UNPAID")
   taxInvoice      TaxInvoice?
   createdAt       DateTime      @default(now())
@@ -409,6 +414,56 @@ model CreditNote {
   date          DateTime    @default(now())
   total         Decimal     @db.Decimal(18, 2)
   createdAt     DateTime    @default(now())
+}
+
+// ───────────────────────── Retur Pembelian ke Vendor (Nota Debit) ─────────────────────────
+enum PurchaseReturnStatus {
+  DRAFT
+  APPROVED
+  REJECTED
+}
+
+model PurchaseReturn {
+  id              String               @id @default(cuid())
+  number          String               @unique // PRT-xxxxx
+  purchaseOrderId String
+  purchaseOrder   PurchaseOrder        @relation(fields: [purchaseOrderId], references: [id])
+  vendorId        String
+  vendor          Vendor               @relation(fields: [vendorId], references: [id])
+  warehouseId     String
+  date            DateTime             @default(now())
+  status          PurchaseReturnStatus @default(DRAFT)
+  subtotal        Decimal              @default(0) @db.Decimal(18, 2)
+  taxAmount       Decimal              @default(0) @db.Decimal(18, 2)
+  total           Decimal              @default(0) @db.Decimal(18, 2)
+  reason          String?
+  items           PurchaseReturnItem[]
+  debitNote       DebitNote?
+  createdAt       DateTime             @default(now())
+  updatedAt       DateTime             @updatedAt
+}
+
+model PurchaseReturnItem {
+  id        String         @id @default(cuid())
+  returnId  String
+  return    PurchaseReturn @relation(fields: [returnId], references: [id], onDelete: Cascade)
+  productId String
+  product   Product        @relation(fields: [productId], references: [id])
+  qty       Decimal        @db.Decimal(18, 2)
+  price     Decimal        @db.Decimal(18, 2)
+  subtotal  Decimal        @db.Decimal(18, 2)
+}
+
+model DebitNote {
+  id               String         @id @default(cuid())
+  number           String         @unique
+  purchaseReturnId String         @unique
+  purchaseReturn   PurchaseReturn @relation(fields: [purchaseReturnId], references: [id])
+  vendorId         String
+  vendor           Vendor         @relation(fields: [vendorId], references: [id])
+  date             DateTime       @default(now())
+  total            Decimal        @db.Decimal(18, 2)
+  createdAt        DateTime       @default(now())
 }
 
 // ───────────── Transfer Antar-Gudang / Permintaan Cabang→Pusat ─────────────

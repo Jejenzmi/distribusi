@@ -40,6 +40,7 @@ export const MENU: NavGroup[] = [
       { to: "/sfa", label: "SFA & Salesman", icon: "🧑‍✈️", perm: "sales.read" },
       { to: "/purchasing", label: "Pembelian", icon: "🧾", perm: "purchasing.read" },
       { to: "/returns", label: "Retur (RMA)", icon: "↩️", perm: "sales.read" },
+      { to: "/purchase-returns", label: "Retur ke Vendor", icon: "🔙", perm: "purchasing.read" },
       { to: "/logistics", label: "Logistik", icon: "🚚", perm: "sales.read" },
     ],
   },
