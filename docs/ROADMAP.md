@@ -28,6 +28,10 @@ Status fondasi (build awal) vs cakupan penuh quotation 008/QUO-ZMI/JUN/2026.
 | Mobile native | ✅ | GPS device (geolocator) + Kamera (image_picker) di check-in + Leaflet (flutter_map) live tracking pengiriman |
 | Buka / Tutup Buku | ✅ | Tutup periode → jurnal penutup ke Laba Ditahan, periode terkunci (posting ditolak), snapshot neraca saldo cut-off immutable, buka kembali utk koreksi |
 | UX: master dinamis + dialog | ✅ | Master Satuan(UoM) & Kategori bisa di-create; ConfirmDialog menarik + konfirmasi logout |
+| Retur ke Vendor (Nota Debit) | ✅ | Retur PO diterima → nota debit + stok keluar + kurangi hutang + jurnal balik |
+| UoM wiring Jual/Beli/Transfer | ✅ | Pilih kemasan per item → konversi ke satuan dasar di semua transaksi |
+| BI lanjutan | ✅ | Tren penjualan, top produk, per-segmen outlet, AR aging, perputaran stok |
+| WMS bin/putaway | ✅ | Bin (Zona/Rak), putaway dgn batas alokasi, panduan picking (locate) |
 | **Mobile App (Flutter)** | ✅ | App lapangan di `mobile/` — login JWT, dashboard KPI, SFA (kinerja + check-in kunjungan), penjualan, profil |
 
 ## 🔜 Belum dibuat (penyempurnaan)

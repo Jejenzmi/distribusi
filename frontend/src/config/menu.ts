@@ -34,6 +34,7 @@ export const MENU: NavGroup[] = [
     section: "Operasional",
     items: [
       { to: "/inventory", label: "Inventori", icon: "📋", perm: "inventory.read" },
+      { to: "/wms", label: "WMS (Bin/Putaway)", icon: "🗄️", perm: "inventory.read" },
       { to: "/transfers", label: "Transfer Barang", icon: "🔁", perm: "inventory.read" },
       { to: "/sales", label: "Penjualan", icon: "🛒", perm: "sales.read" },
       { to: "/crm", label: "CRM & Loyalty", icon: "🤝", perm: "sales.read" },

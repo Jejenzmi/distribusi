@@ -90,7 +90,33 @@ model Warehouse {
   movements StockMovement[]
   transfersFrom StockTransfer[] @relation("TransferFrom")
   transfersTo   StockTransfer[] @relation("TransferTo")
+  bins      Bin[]
   createdAt DateTime       @default(now())
+}
+
+// ───────────────────────── WMS: Lokasi Bin / Putaway ─────────────────────────
+model Bin {
+  id          String     @id @default(cuid())
+  warehouseId String
+  warehouse   Warehouse  @relation(fields: [warehouseId], references: [id])
+  code        String // mis. A-01-03
+  zone        String? // Zona
+  rack        String? // Rak
+  isActive    Boolean    @default(true)
+  stock       BinStock[]
+  createdAt   DateTime   @default(now())
+  @@unique([warehouseId, code])
+}
+
+model BinStock {
+  id        String   @id @default(cuid())
+  binId     String
+  bin       Bin      @relation(fields: [binId], references: [id], onDelete: Cascade)
+  productId String
+  product   Product  @relation(fields: [productId], references: [id])
+  qty       Decimal  @default(0) @db.Decimal(18, 2)
+  updatedAt DateTime @updatedAt
+  @@unique([binId, productId])
 }
 
 // ───────────────────────── Master Produk ─────────────────────────
@@ -142,6 +168,7 @@ model Product {
   returnItems SalesReturnItem[]
   transferItems StockTransferItem[]
   purchaseReturnItems PurchaseReturnItem[]
+  binStock    BinStock[]
   createdAt   DateTime         @default(now())
   updatedAt   DateTime         @updatedAt
 }

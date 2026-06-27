@@ -29,6 +29,7 @@ import Uoms from "./pages/Uoms";
 import Categories from "./pages/Categories";
 import Periods from "./pages/finance/Periods";
 import BI from "./pages/BI";
+import WMS from "./pages/WMS";
 import Audit from "./pages/Audit";
 
 function Protected({ children }: { children: React.ReactNode }) {
@@ -57,6 +58,7 @@ export default function App() {
         <Route path="/uoms" element={<Uoms />} />
         <Route path="/categories" element={<Categories />} />
         <Route path="/inventory" element={<Inventory />} />
+        <Route path="/wms" element={<WMS />} />
         <Route path="/transfers" element={<Transfers />} />
         <Route path="/sales" element={<Sales />} />
         <Route path="/purchasing" element={<Purchasing />} />
