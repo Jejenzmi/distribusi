@@ -15,6 +15,39 @@ function timeAgo(iso: string) {
   return `${Math.floor(s / 86400)} hr lalu`;
 }
 
+/** "Ding" pendek via Web Audio (tanpa file asset). */
+function playDing() {
+  try {
+    const Ctx = window.AudioContext || (window as any).webkitAudioContext;
+    const ctx = new Ctx();
+    const o = ctx.createOscillator();
+    const g = ctx.createGain();
+    o.connect(g);
+    g.connect(ctx.destination);
+    o.type = "sine";
+    o.frequency.setValueAtTime(880, ctx.currentTime);
+    o.frequency.setValueAtTime(1320, ctx.currentTime + 0.12);
+    g.gain.setValueAtTime(0.0001, ctx.currentTime);
+    g.gain.exponentialRampToValueAtTime(0.25, ctx.currentTime + 0.02);
+    g.gain.exponentialRampToValueAtTime(0.0001, ctx.currentTime + 0.4);
+    o.start();
+    o.stop(ctx.currentTime + 0.4);
+    o.onended = () => ctx.close();
+  } catch {
+    /* ignore */
+  }
+}
+
+function showDesktop(title: string, body: string) {
+  try {
+    if ("Notification" in window && Notification.permission === "granted") {
+      new Notification(title, { body, icon: "/vite.svg", tag: "erp" });
+    }
+  } catch {
+    /* ignore */
+  }
+}
+
 export function Notifications() {
   const token = useAuth((s) => s.accessToken);
   const nav = useNavigate();
@@ -24,9 +57,12 @@ export function Notifications() {
   const [toasts, setToasts] = useState<Notif[]>([]);
   const esRef = useRef<EventSource | null>(null);
 
-  // initial load
+  // initial load + minta izin desktop notification
   useEffect(() => {
     api.get("/notifications").then((r) => { setItems(r.data.data.items); setUnread(r.data.data.unread); }).catch(() => {});
+    if ("Notification" in window && Notification.permission === "default") {
+      Notification.requestPermission().catch(() => {});
+    }
   }, []);
 
   // realtime via SSE
@@ -40,6 +76,8 @@ export function Notifications() {
       setUnread((u) => u + 1);
       setToasts((p) => [n, ...p]);
       setTimeout(() => setToasts((p) => p.filter((x) => x.id !== n.id)), 6000);
+      playDing();
+      showDesktop(n.title, n.message);
     });
     es.onerror = () => {}; // EventSource auto-reconnects
     return () => es.close();

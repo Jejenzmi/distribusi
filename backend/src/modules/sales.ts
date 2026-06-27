@@ -172,7 +172,12 @@ router.post(
       return updated;
     });
     await audit({ userId: req.user?.sub, action: "CONFIRM", entity: "SalesOrder", entityId: result.id, after: result, ip: req.ip });
-    await notify({ type: "SALES", title: "Penjualan dikonfirmasi", message: `${result.number} • ${result.customer.name} • Rp ${Number(result.total).toLocaleString("id-ID")}`, link: "/sales" });
+    const msg = `${result.number} • ${result.customer.name} • Rp ${Number(result.total).toLocaleString("id-ID")}`;
+    await notify({ type: "SALES", title: "Penjualan dikonfirmasi", message: msg, link: "/sales" }); // broadcast admin/staff
+    if (result.salesmanId) {
+      const smUser = await prisma.user.findUnique({ where: { salesmanId: result.salesmanId } });
+      if (smUser) await notify({ userId: smUser.id, type: "SALES", title: "Order Anda dikonfirmasi 🎉", message: msg, link: "/sales" });
+    }
     ok(res, result);
   }),
 );

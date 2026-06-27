@@ -10,8 +10,12 @@ const router = Router();
 
 // ── SSE realtime stream (auth via ?token= karena EventSource tak bisa set header) ──
 router.get("/stream", (req: Request, res: Response) => {
+  let me = "";
+  let role = "";
   try {
-    verifyAccess(String(req.query.token ?? ""));
+    const p = verifyAccess(String(req.query.token ?? ""));
+    me = p.sub;
+    role = p.role;
   } catch {
     res.status(401).end();
     return;
@@ -23,7 +27,12 @@ router.get("/stream", (req: Request, res: Response) => {
   res.flushHeaders?.();
   res.write(`event: ready\ndata: ok\n\n`);
 
-  const onNotify = (row: unknown) => res.write(`event: notify\ndata: ${JSON.stringify(row)}\n\n`);
+  // Salesman hanya terima notif yang ditujukan ke dirinya; lainnya terima broadcast (userId null) + miliknya.
+  const onNotify = (row: any) => {
+    const forMe = row.userId === me;
+    const broadcast = row.userId == null && role !== "salesman";
+    if (forMe || broadcast) res.write(`event: notify\ndata: ${JSON.stringify(row)}\n\n`);
+  };
   notifBus.on("notify", onNotify);
   const ping = setInterval(() => res.write(`event: ping\ndata: ${Date.now()}\n\n`), 25000);
 
@@ -38,10 +47,12 @@ router.use(authenticate);
 
 router.get(
   "/",
-  asyncHandler(async (_req, res) => {
+  asyncHandler(async (req, res) => {
+    const me = req.user!.sub;
+    const where = req.user!.role === "salesman" ? { userId: me } : { OR: [{ userId: me }, { userId: null }] };
     const [items, unread] = await Promise.all([
-      prisma.notification.findMany({ orderBy: { createdAt: "desc" }, take: 30 }),
-      prisma.notification.count({ where: { read: false } }),
+      prisma.notification.findMany({ where, orderBy: { createdAt: "desc" }, take: 30 }),
+      prisma.notification.count({ where: { ...where, read: false } }),
     ]);
     ok(res, { items, unread });
   }),
@@ -49,8 +60,10 @@ router.get(
 
 router.post(
   "/read-all",
-  asyncHandler(async (_req, res) => {
-    await prisma.notification.updateMany({ where: { read: false }, data: { read: true } });
+  asyncHandler(async (req, res) => {
+    const me = req.user!.sub;
+    const where = req.user!.role === "salesman" ? { userId: me, read: false } : { OR: [{ userId: me }, { userId: null }], read: false };
+    await prisma.notification.updateMany({ where, data: { read: true } });
     ok(res, {});
   }),
 );
