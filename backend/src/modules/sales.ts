@@ -8,6 +8,7 @@ import { postJournal, ACC } from "../services/accounting.js";
 import { creditCheck } from "../services/risk.js";
 import { awardPoints } from "../services/loyalty.js";
 import { factorToBase } from "../lib/uom.js";
+import { notify } from "../services/notify.js";
 import { audit } from "../lib/audit.js";
 
 const router = Router();
@@ -171,6 +172,7 @@ router.post(
       return updated;
     });
     await audit({ userId: req.user?.sub, action: "CONFIRM", entity: "SalesOrder", entityId: result.id, after: result, ip: req.ip });
+    await notify({ type: "SALES", title: "Penjualan dikonfirmasi", message: `${result.number} • ${result.customer.name} • Rp ${Number(result.total).toLocaleString("id-ID")}`, link: "/sales" });
     ok(res, result);
   }),
 );

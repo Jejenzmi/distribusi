@@ -6,6 +6,7 @@ import { nextDocNumber } from "../lib/sequence.js";
 import { moveStock } from "../services/inventory.js";
 import { postJournal, ACC } from "../services/accounting.js";
 import { factorToBase } from "../lib/uom.js";
+import { notify } from "../services/notify.js";
 import { audit } from "../lib/audit.js";
 
 const router = Router();
@@ -139,6 +140,7 @@ router.post(
       });
     });
     await audit({ userId: req.user?.sub, action: "RECEIVE", entity: "PurchaseOrder", entityId: result.id, after: result, ip: req.ip });
+    await notify({ type: "PURCHASE", title: "Barang diterima", message: `${result.number} • ${result.vendor.name} • tagihan ${result.bill?.number ?? "-"}`, link: "/purchasing" });
     ok(res, result);
   }),
 );

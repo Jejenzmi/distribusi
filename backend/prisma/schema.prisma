@@ -768,6 +768,19 @@ model CompanyProfile {
   address String?
 }
 
+// ───────────────────────── Notifikasi (realtime) ─────────────────────────
+model Notification {
+  id        String   @id @default(cuid())
+  userId    String? // null = broadcast ke semua
+  type      String // SALES | PURCHASE | SHIPMENT | TRANSFER | FINANCE | STOCK
+  title     String
+  message   String
+  link      String?
+  read      Boolean  @default(false)
+  createdAt DateTime @default(now())
+  @@index([createdAt])
+}
+
 // ───────────────────────── Periode Akuntansi (Buka/Tutup Buku) ─────────────────────────
 model AccountingPeriod {
   id        String    @id @default(cuid())

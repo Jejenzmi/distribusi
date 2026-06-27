@@ -3,6 +3,8 @@ import { NavLink, Navigate, Outlet, useLocation, useNavigate } from "react-route
 import { useAuth } from "../store/auth";
 import { MENU, ROUTE_PERM, ALL_ITEMS } from "../config/menu";
 import { ConfirmDialog } from "./ui";
+import { LogoCompact } from "./Logo";
+import { Notifications } from "./Notifications";
 
 export default function Layout() {
   const { user, logout, can } = useAuth();
@@ -24,12 +26,8 @@ export default function Layout() {
   return (
     <div className="flex h-screen overflow-hidden">
       <aside className="w-64 bg-slate-900 text-slate-300 flex flex-col shrink-0">
-        <div className="px-5 py-4 border-b border-slate-700/60 flex items-center gap-3">
-          <div className="w-10 h-10 rounded-xl bg-blue-600 flex items-center justify-center text-xl shrink-0">🏢</div>
-          <div>
-            <div className="text-white font-bold text-base leading-tight">ERP Distribusi</div>
-            <div className="text-xs text-slate-400">PT Distriversa Buanamas</div>
-          </div>
+        <div className="px-5 py-4 border-b border-slate-700/60">
+          <LogoCompact />
         </div>
         <nav className="flex-1 overflow-y-auto py-3">
           {groups.map((g, gi) => (
@@ -89,9 +87,17 @@ export default function Layout() {
         onClose={() => setConfirmLogout(false)}
       />
 
-      <main className="flex-1 overflow-y-auto">
-        <div className="max-w-6xl mx-auto p-6">
-          {allowed ? <Outlet /> : <Navigate to={fallback} replace />}
+      <main className="flex-1 flex flex-col overflow-hidden">
+        <header className="h-14 bg-white border-b border-slate-200 flex items-center justify-end gap-3 px-6 shrink-0">
+          <Notifications />
+          <div className="w-9 h-9 rounded-full bg-blue-600 text-white flex items-center justify-center font-bold text-sm">
+            {(user?.fullName ?? "U").charAt(0)}
+          </div>
+        </header>
+        <div className="flex-1 overflow-y-auto">
+          <div className="max-w-6xl mx-auto p-6">
+            {allowed ? <Outlet /> : <Navigate to={fallback} replace />}
+          </div>
         </div>
       </main>
     </div>

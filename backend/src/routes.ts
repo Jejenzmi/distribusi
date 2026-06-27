@@ -1,6 +1,7 @@
 import { Router } from "express";
 import { authenticate } from "./middleware/auth.js";
 import authModule from "./modules/auth.js";
+import notificationsModule from "./modules/notifications.js";
 import masterModule from "./modules/master.js";
 import inventoryModule from "./modules/inventory.js";
 import salesModule from "./modules/sales.js";
@@ -27,6 +28,7 @@ const api = Router();
 
 api.use("/auth", authModule);
 api.use("/portal", portalModule); // self-service mitra (auth portal tersendiri)
+api.use("/notifications", notificationsModule); // SSE /stream auth via query token
 
 // Everything below requires a valid admin token.
 api.use(authenticate);

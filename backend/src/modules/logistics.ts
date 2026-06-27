@@ -5,6 +5,7 @@ import { prisma } from "../lib/prisma.js";
 import { ok, asyncHandler, ApiError } from "../lib/http.js";
 import { nextDocNumber } from "../lib/sequence.js";
 import { putObject, getObjectStream, storageEnabled } from "../services/storage.js";
+import { notify } from "../services/notify.js";
 import { audit } from "../lib/audit.js";
 
 const router = Router();
@@ -137,6 +138,7 @@ router.post(
       data: { status: "DELIVERED", deliveredAt: new Date(), podReceiver: input.podReceiver, podNote: input.podNote },
     });
     await audit({ userId: req.user?.sub, action: "DELIVER", entity: "Shipment", entityId: ship.id, after: updated, ip: req.ip });
+    await notify({ type: "SHIPMENT", title: "Pengiriman terkirim (POD)", message: `${ship.number} • diterima ${input.podReceiver}`, link: "/logistics" });
     ok(res, updated);
   }),
 );

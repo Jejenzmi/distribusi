@@ -6,6 +6,7 @@ import { nextDocNumber } from "../lib/sequence.js";
 import { moveStock } from "../services/inventory.js";
 import { postJournal, ACC } from "../services/accounting.js";
 import { factorToBase } from "../lib/uom.js";
+import { notify } from "../services/notify.js";
 import { audit } from "../lib/audit.js";
 
 const router = Router();
@@ -150,6 +151,7 @@ router.post(
       return tx.stockTransfer.update({ where: { id: t.id }, data: { status: "IN_TRANSIT", dispatchedAt: new Date() }, include });
     });
     await audit({ userId: req.user?.sub, action: "DISPATCH", entity: "StockTransfer", entityId: result.id, ip: req.ip });
+    await notify({ type: "TRANSFER", title: "Transfer dikirim", message: `${result.number} • ${result.fromWarehouse.name} → ${result.toWarehouse.name}`, link: "/transfers" });
     ok(res, result);
   }),
 );
