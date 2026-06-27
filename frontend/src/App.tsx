@@ -24,6 +24,9 @@ import Legal from "./pages/Legal";
 import Portal from "./pages/Portal";
 import Transfers from "./pages/Transfers";
 import UomSetup from "./pages/UomSetup";
+import Uoms from "./pages/Uoms";
+import Categories from "./pages/Categories";
+import Periods from "./pages/finance/Periods";
 import Audit from "./pages/Audit";
 
 function Protected({ children }: { children: React.ReactNode }) {
@@ -49,6 +52,8 @@ export default function App() {
         <Route path="/vendors" element={<Vendors />} />
         <Route path="/warehouses" element={<Warehouses />} />
         <Route path="/uom-setup" element={<UomSetup />} />
+        <Route path="/uoms" element={<Uoms />} />
+        <Route path="/categories" element={<Categories />} />
         <Route path="/inventory" element={<Inventory />} />
         <Route path="/transfers" element={<Transfers />} />
         <Route path="/sales" element={<Sales />} />
@@ -61,6 +66,7 @@ export default function App() {
         <Route path="/finance/accounts" element={<Accounts />} />
         <Route path="/finance/journals" element={<Journals />} />
         <Route path="/finance/receivables" element={<Receivables />} />
+        <Route path="/finance/periods" element={<Periods />} />
         <Route path="/assets" element={<Assets />} />
         <Route path="/tax" element={<Tax />} />
         <Route path="/risk" element={<Risk />} />

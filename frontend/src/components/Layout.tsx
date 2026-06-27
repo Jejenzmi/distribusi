@@ -1,11 +1,14 @@
+import { useState } from "react";
 import { NavLink, Navigate, Outlet, useLocation, useNavigate } from "react-router-dom";
 import { useAuth } from "../store/auth";
 import { MENU, ROUTE_PERM, ALL_ITEMS } from "../config/menu";
+import { ConfirmDialog } from "./ui";
 
 export default function Layout() {
   const { user, logout, can } = useAuth();
   const nav = useNavigate();
   const { pathname } = useLocation();
+  const [confirmLogout, setConfirmLogout] = useState(false);
 
   // Filter each group by permission; drop groups with no visible items.
   const groups = MENU.map((g) => ({
@@ -52,9 +55,20 @@ export default function Layout() {
         <div className="px-5 py-3 border-t border-slate-700/60 text-xs">
           <div className="text-white font-medium">{user?.fullName}</div>
           <div className="text-slate-400 capitalize mb-2">{user?.role}</div>
-          <button onClick={() => { logout(); nav("/login"); }} className="text-red-400 hover:text-red-300">Keluar →</button>
+          <button onClick={() => setConfirmLogout(true)} className="text-red-400 hover:text-red-300">Keluar →</button>
         </div>
       </aside>
+
+      <ConfirmDialog
+        open={confirmLogout}
+        icon="🚪"
+        variant="danger"
+        title="Keluar dari aplikasi?"
+        message={<>Anda akan keluar sebagai <b>{user?.fullName}</b>. Pastikan pekerjaan sudah tersimpan.</>}
+        confirmLabel="Ya, Keluar"
+        onConfirm={() => { setConfirmLogout(false); logout(); nav("/login"); }}
+        onClose={() => setConfirmLogout(false)}
+      />
 
       <main className="flex-1 overflow-y-auto">
         <div className="max-w-6xl mx-auto p-6">

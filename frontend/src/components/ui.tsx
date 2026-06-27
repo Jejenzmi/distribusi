@@ -108,6 +108,54 @@ export function Empty({ msg = "Belum ada data" }: { msg?: string }) {
   return <div className="text-center text-slate-400 py-10 text-sm">{msg}</div>;
 }
 
+export function ConfirmDialog({
+  open,
+  title,
+  message,
+  confirmLabel = "Ya, Lanjutkan",
+  cancelLabel = "Batal",
+  variant = "primary",
+  icon = "❓",
+  loading = false,
+  onConfirm,
+  onClose,
+}: {
+  open: boolean;
+  title: string;
+  message: ReactNode;
+  confirmLabel?: string;
+  cancelLabel?: string;
+  variant?: "primary" | "danger";
+  icon?: string;
+  loading?: boolean;
+  onConfirm: () => void;
+  onClose: () => void;
+}) {
+  if (!open) return null;
+  const ring = variant === "danger" ? "bg-red-100 text-red-600" : "bg-blue-100 text-blue-600";
+  return (
+    <div className="fixed inset-0 bg-slate-900/50 backdrop-blur-sm flex items-center justify-center z-[60] p-4 animate-[fadeIn_.15s_ease-out]" onClick={onClose}>
+      <div
+        className="bg-white rounded-2xl shadow-2xl w-full max-w-sm overflow-hidden animate-[popIn_.18s_cubic-bezier(.16,1,.3,1)]"
+        onClick={(e) => e.stopPropagation()}
+      >
+        <div className="p-6 text-center">
+          <div className={`mx-auto w-14 h-14 rounded-full flex items-center justify-center text-2xl mb-4 ${ring}`}>{icon}</div>
+          <h2 className="text-lg font-bold text-slate-800">{title}</h2>
+          <div className="text-sm text-slate-500 mt-2">{message}</div>
+        </div>
+        <div className="flex gap-2 px-6 pb-6">
+          <Button variant="secondary" className="flex-1 justify-center" onClick={onClose} disabled={loading}>{cancelLabel}</Button>
+          <Button variant={variant} className="flex-1 justify-center" onClick={onConfirm} disabled={loading}>
+            {loading ? "Memproses..." : confirmLabel}
+          </Button>
+        </div>
+      </div>
+      <style>{`@keyframes fadeIn{from{opacity:0}to{opacity:1}}@keyframes popIn{from{opacity:0;transform:scale(.94) translateY(8px)}to{opacity:1;transform:none}}`}</style>
+    </div>
+  );
+}
+
 export function Modal({ title, onClose, children }: { title: string; onClose: () => void; children: ReactNode }) {
   return (
     <div className="fixed inset-0 bg-black/40 flex items-center justify-center z-50 p-4" onClick={onClose}>

@@ -685,6 +685,19 @@ model CompanyProfile {
   address String?
 }
 
+// ───────────────────────── Periode Akuntansi (Buka/Tutup Buku) ─────────────────────────
+model AccountingPeriod {
+  id        String    @id @default(cuid())
+  period    String    @unique // YYYY-MM
+  status    String    @default("OPEN") // OPEN | CLOSED
+  closedAt  DateTime?
+  closedBy  String?
+  netIncome Decimal?  @db.Decimal(18, 2)
+  snapshot  Json?     // neraca saldo saat cut-off (immutable)
+  createdAt DateTime  @default(now())
+  updatedAt DateTime  @updatedAt
+}
+
 // ───────────────────────── Sequence helper ─────────────────────────
 model DocSequence {
   id     String @id @default(cuid())

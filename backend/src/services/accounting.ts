@@ -12,6 +12,7 @@ export const ACC = {
   SALES_RETURN: "4-2000", // contra-revenue
   COGS: "5-1000",
   OPEX: "6-1000", // Beban Operasional
+  RETAINED_EARNINGS: "3-2000", // Laba Ditahan
   VAT_OUT: "2-2000", // PPN Keluaran
   VAT_IN: "1-1400", // PPN Masukan
   GOODS_IN_TRANSIT: "1-1350", // Persediaan Dalam Perjalanan (antar-gudang)
@@ -26,10 +27,22 @@ type Line = { accountCode: string; debit?: number; credit?: number };
  * Post a balanced journal entry by account CODE. Validates debit == credit.
  * Must be called inside a transaction.
  */
+/** Reject posting into a period that has been closed (tutup buku). */
+export async function assertPeriodOpen(tx: Prisma.TransactionClient, date: Date) {
+  const period = date.toISOString().slice(0, 7); // YYYY-MM
+  const p = await tx.accountingPeriod.findUnique({ where: { period } });
+  if (p?.status === "CLOSED") {
+    throw ApiError.badRequest(`Periode ${period} sudah ditutup (tutup buku) — transaksi tidak bisa diposting.`);
+  }
+}
+
 export async function postJournal(
   tx: Prisma.TransactionClient,
-  params: { memo: string; refType: string; refId: string; lines: Line[] },
+  params: { memo: string; refType: string; refId: string; lines: Line[]; date?: Date },
 ) {
+  const date = params.date ?? new Date();
+  await assertPeriodOpen(tx, date);
+
   const totalDebit = params.lines.reduce((s, l) => s + (l.debit ?? 0), 0);
   const totalCredit = params.lines.reduce((s, l) => s + (l.credit ?? 0), 0);
   if (Math.abs(totalDebit - totalCredit) > 0.001) {
@@ -49,6 +62,7 @@ export async function postJournal(
   return tx.journalEntry.create({
     data: {
       number,
+      date,
       memo: params.memo,
       refType: params.refType,
       refId: params.refId,
