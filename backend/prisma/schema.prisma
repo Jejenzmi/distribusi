@@ -95,10 +95,24 @@ model Warehouse {
 
 // ───────────────────────── Master Produk ─────────────────────────
 model Uom {
-  id        String    @id @default(cuid())
-  code      String    @unique
-  name      String
-  products  Product[]
+  id          String       @id @default(cuid())
+  code        String       @unique
+  name        String
+  products    Product[]
+  productUoms ProductUom[]
+}
+
+// Konversi satuan berjenjang per produk (Karton ⊃ Box ⊃ Botol ⊃ Satuan).
+// factorToBase = jumlah satuan dasar dalam 1 unit kemasan ini.
+model ProductUom {
+  id           String  @id @default(cuid())
+  productId    String
+  product      Product @relation(fields: [productId], references: [id], onDelete: Cascade)
+  uomId        String
+  uom          Uom     @relation(fields: [uomId], references: [id])
+  factorToBase Decimal @db.Decimal(18, 4)
+  isBase       Boolean @default(false)
+  @@unique([productId, uomId])
 }
 
 model ProductCategory {
@@ -114,8 +128,9 @@ model Product {
   name        String
   categoryId  String?
   category    ProductCategory? @relation(fields: [categoryId], references: [id])
-  uomId       String
+  uomId       String           // satuan DASAR (terkecil); harga & stok per satuan dasar
   uom         Uom              @relation(fields: [uomId], references: [id])
+  uoms        ProductUom[]     // konversi kemasan berjenjang
   costPrice   Decimal          @default(0) @db.Decimal(18, 2)
   salePrice   Decimal          @default(0) @db.Decimal(18, 2)
   minStock    Decimal          @default(0) @db.Decimal(18, 2) // reorder point

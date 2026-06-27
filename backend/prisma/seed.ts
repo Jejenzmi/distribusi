@@ -145,6 +145,9 @@ async function main() {
   // UoM + Categories
   const uomPcs = await prisma.uom.upsert({ where: { code: "PCS" }, create: { code: "PCS", name: "Pieces" }, update: {} });
   const uomBox = await prisma.uom.upsert({ where: { code: "BOX" }, create: { code: "BOX", name: "Box" }, update: {} });
+  const uomSatuan = await prisma.uom.upsert({ where: { code: "SATUAN" }, create: { code: "SATUAN", name: "Satuan Isi" }, update: {} });
+  const uomBotol = await prisma.uom.upsert({ where: { code: "BOTOL" }, create: { code: "BOTOL", name: "Botol" }, update: {} });
+  const uomKarton = await prisma.uom.upsert({ where: { code: "KARTON" }, create: { code: "KARTON", name: "Karton" }, update: {} });
   const catFmcg = await prisma.productCategory.upsert({ where: { code: "FMCG" }, create: { code: "FMCG", name: "Fast Moving Consumer Goods" }, update: {} });
   const catFarma = await prisma.productCategory.upsert({ where: { code: "FARMA" }, create: { code: "FARMA", name: "Farmasi & Kesehatan" }, update: {} });
 
@@ -164,6 +167,26 @@ async function main() {
       update: {},
     });
   }
+
+  // Produk dengan kemasan BERJENJANG: Karton ⊃ Box ⊃ Botol ⊃ Satuan
+  // base = SATUAN; 1 Botol=30 satuan, 1 Box=24 botol=720, 1 Karton=12 box=8640
+  const sirup = await prisma.product.upsert({
+    where: { sku: "SKU-006" },
+    create: { sku: "SKU-006", name: "Sirup Vitamin Anak 100ml", categoryId: catFarma.id, uomId: uomSatuan.id, costPrice: 500, salePrice: 800, minStock: 1000 },
+    update: { uomId: uomSatuan.id, costPrice: 500, salePrice: 800 },
+  });
+  for (const [uom, factor] of [[uomBotol, 30], [uomBox, 720], [uomKarton, 8640]] as const) {
+    await prisma.productUom.upsert({
+      where: { productId_uomId: { productId: sirup.id, uomId: uom.id } },
+      create: { productId: sirup.id, uomId: uom.id, factorToBase: factor },
+      update: { factorToBase: factor },
+    });
+  }
+  await prisma.stockBalance.upsert({
+    where: { productId_warehouseId: { productId: sirup.id, warehouseId: whMain.id } },
+    create: { productId: sirup.id, warehouseId: whMain.id, qty: 8640 }, // 1 karton
+    update: {},
+  });
 
   // Company profile (PKP — Pengusaha Kena Pajak penerbit faktur)
   const existingCompany = await prisma.companyProfile.findFirst();

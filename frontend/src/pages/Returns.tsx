@@ -24,8 +24,15 @@ export default function Returns() {
   const [soId, setSoId] = useState("");
   const [reason, setReason] = useState("");
   const [withTax, setWithTax] = useState(true);
-  const [qtys, setQtys] = useState<Record<string, number>>({});
+  // per-product: { uomId (""=satuan dasar), qty (dlm uom), value (Rp, dari base) }
+  const [lines, setLines] = useState<Record<string, { uomId: string; qty: number; value: number }>>({});
   const [error, setError] = useState("");
+
+  const setLine = (pid: string, patch: Partial<{ uomId: string; qty: number; value: number }>) =>
+    setLines((prev) => {
+      const cur = prev[pid] ?? { uomId: "", qty: 0, value: 0 };
+      return { ...prev, [pid]: { ...cur, ...patch } };
+    });
 
   const returns = useQuery({ queryKey: ["returns"], queryFn: () => unwrap<Ret[]>(api.get("/returns")) });
   const invoicedOrders = useQuery({
@@ -41,8 +48,8 @@ export default function Returns() {
   const create = useMutation({
     mutationFn: () => {
       const items = (sourceOrder.data?.items ?? [])
-        .filter((it) => (qtys[it.productId] ?? 0) > 0)
-        .map((it) => ({ productId: it.productId, qty: qtys[it.productId], price: Number(it.price) }));
+        .filter((it) => (lines[it.productId]?.qty ?? 0) > 0)
+        .map((it) => ({ productId: it.productId, uomId: lines[it.productId].uomId || undefined, qty: lines[it.productId].qty, price: Number(it.price) }));
       return unwrap(api.post("/returns", { salesOrderId: soId, reason, withTax, items }));
     },
     onSuccess: () => { qc.invalidateQueries({ queryKey: ["returns"] }); setOpen(false); reset(); },
@@ -61,10 +68,10 @@ export default function Returns() {
     onSuccess: () => qc.invalidateQueries({ queryKey: ["returns"] }),
   });
 
-  function reset() { setSoId(""); setReason(""); setQtys({}); setError(""); setWithTax(true); }
+  function reset() { setSoId(""); setReason(""); setLines({}); setError(""); setWithTax(true); }
 
   const items = sourceOrder.data?.items ?? [];
-  const subtotal = items.reduce((s, it) => s + (qtys[it.productId] ?? 0) * Number(it.price), 0);
+  const subtotal = items.reduce((s, it) => s + (lines[it.productId]?.value ?? 0), 0);
   const tax = withTax ? subtotal * 0.11 : 0;
 
   return (
@@ -106,7 +113,7 @@ export default function Returns() {
         <Modal title="Retur Penjualan Baru" onClose={() => setOpen(false)}>
           <div className="space-y-3">
             <Field label="Order Asal (sudah difaktur) *">
-              <Select value={soId} onChange={(e) => { setSoId(e.target.value); setQtys({}); }}>
+              <Select value={soId} onChange={(e) => { setSoId(e.target.value); setLines({}); }}>
                 <option value="">— pilih order —</option>
                 {invoicedOrders.data?.map((o) => (
                   <option key={o.id} value={o.id}>{o.number} — {o.customer.name}</option>
@@ -116,20 +123,9 @@ export default function Returns() {
 
             {soId && (
               <div className="space-y-2">
-                <div className="text-xs font-medium text-slate-600">Item yang diretur (isi qty)</div>
+                <div className="text-xs font-medium text-slate-600">Item diretur — pilih kemasan & qty (nilai dihitung dari satuan dasar)</div>
                 {items.map((it) => (
-                  <div key={it.id} className="flex items-center gap-2 text-sm">
-                    <span className="flex-1">{it.product.name}</span>
-                    <span className="text-slate-400 text-xs">terjual {Number(it.qty)}</span>
-                    <Input
-                      className="w-20"
-                      type="number"
-                      min={0}
-                      max={Number(it.qty)}
-                      value={qtys[it.productId] ?? 0}
-                      onChange={(e) => setQtys({ ...qtys, [it.productId]: Math.min(Number(e.target.value), Number(it.qty)) })}
-                    />
-                  </div>
+                  <ReturnItemRow key={it.id} item={it} line={lines[it.productId]} onChange={(patch) => setLine(it.productId, patch)} />
                 ))}
               </div>
             )}
@@ -154,6 +150,50 @@ export default function Returns() {
             </div>
           </div>
         </Modal>
+      )}
+    </div>
+  );
+}
+
+interface UomOpt { uomId: string; uom: { code: string; name: string }; factorToBase: string; isBase?: boolean }
+
+function ReturnItemRow({ item, line, onChange }: {
+  item: SoItem;
+  line?: { uomId: string; qty: number; value: number };
+  onChange: (patch: { uomId?: string; qty?: number; value?: number }) => void;
+}) {
+  const { data } = useQuery({
+    queryKey: ["product-uoms", item.productId],
+    queryFn: () => unwrap<{ uoms: UomOpt[] }>(api.get(`/master/products/${item.productId}/uoms`)),
+  });
+  const uoms = data?.uoms ?? [];
+  const uomId = line?.uomId ?? "";
+  const qty = line?.qty ?? 0;
+  const price = Number(item.price);
+  const factor = uomId ? Number(uoms.find((u) => u.uomId === uomId)?.factorToBase ?? 1) : 1;
+  const base = qty * factor;
+  const value = base * price;
+
+  function update(next: { uomId?: string; qty?: number }) {
+    const u = next.uomId ?? uomId;
+    const q = next.qty ?? qty;
+    const f = u ? Number(uoms.find((x) => x.uomId === u)?.factorToBase ?? 1) : 1;
+    onChange({ uomId: u, qty: q, value: q * f * price });
+  }
+
+  return (
+    <div className="border border-slate-100 rounded-lg p-2 space-y-1">
+      <div className="flex items-center gap-2 text-sm">
+        <span className="flex-1">{item.product.name}<span className="text-slate-400 text-xs ml-1">(terjual {Number(item.qty)} satuan)</span></span>
+        <Input className="w-16" type="number" min={0} value={qty} onChange={(e) => update({ qty: Number(e.target.value) })} />
+        <Select className="w-28" value={uomId} onChange={(e) => update({ uomId: e.target.value })}>
+          {uoms.map((u) => <option key={u.uomId} value={u.isBase ? "" : u.uomId}>{u.uom.code}</option>)}
+        </Select>
+      </div>
+      {qty > 0 && (
+        <div className="text-xs text-slate-500 text-right">
+          = {base.toLocaleString("id-ID")} satuan × {fmtIDR(price)} = <b className="text-slate-700">{fmtIDR(value)}</b>
+        </div>
       )}
     </div>
   );

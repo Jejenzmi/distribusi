@@ -1,10 +1,56 @@
 import { Router } from "express";
 import { z } from "zod";
 import { crudRouter } from "../lib/crud.js";
+import { prisma } from "../lib/prisma.js";
+import { ok, asyncHandler, ApiError } from "../lib/http.js";
 
 const router = Router();
 
 const dec = z.coerce.number().nonnegative();
+
+// ── Konversi satuan berjenjang per produk ──
+router.get(
+  "/products/:id/uoms",
+  asyncHandler(async (req, res) => {
+    const product = await prisma.product.findUnique({
+      where: { id: req.params.id },
+      include: { uom: true, uoms: { include: { uom: true } } },
+    });
+    if (!product) throw ApiError.notFound("Produk tidak ditemukan");
+    // Pastikan satuan dasar selalu ada di daftar (factor 1).
+    const hasBase = product.uoms.some((u) => u.uomId === product.uomId);
+    const rows = [
+      ...(hasBase ? [] : [{ id: "base", uomId: product.uomId, uom: product.uom, factorToBase: "1", isBase: true }]),
+      ...product.uoms,
+    ];
+    ok(res, { product: { id: product.id, name: product.name, baseUomId: product.uomId, baseUom: product.uom }, uoms: rows });
+  }),
+);
+
+const uomSetSchema = z.object({
+  uoms: z.array(z.object({ uomId: z.string().min(1), factorToBase: z.coerce.number().positive() })).min(1),
+});
+router.put(
+  "/products/:id/uoms",
+  asyncHandler(async (req, res) => {
+    const input = uomSetSchema.parse(req.body);
+    const product = await prisma.product.findUnique({ where: { id: req.params.id } });
+    if (!product) throw ApiError.notFound("Produk tidak ditemukan");
+
+    await prisma.$transaction(async (tx) => {
+      // Hapus konversi non-dasar lama, tulis ulang (kecuali satuan dasar).
+      await tx.productUom.deleteMany({ where: { productId: product.id } });
+      for (const u of input.uoms) {
+        if (u.uomId === product.uomId) continue; // satuan dasar implisit
+        await tx.productUom.create({
+          data: { productId: product.id, uomId: u.uomId, factorToBase: u.factorToBase, isBase: false },
+        });
+      }
+    });
+    const rows = await prisma.productUom.findMany({ where: { productId: product.id }, include: { uom: true } });
+    ok(res, rows);
+  }),
+);
 
 // ── Categories ──
 router.use(

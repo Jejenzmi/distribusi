@@ -25,6 +25,7 @@ export const MENU: NavGroup[] = [
       { to: "/customers", label: "Pelanggan", icon: "🧑‍💼", perm: "master.read" },
       { to: "/vendors", label: "Vendor", icon: "🏭", perm: "master.read" },
       { to: "/warehouses", label: "Gudang", icon: "🏬", perm: "master.read" },
+      { to: "/uom-setup", label: "Satuan & Konversi", icon: "📐", perm: "master.read" },
     ],
   },
   {

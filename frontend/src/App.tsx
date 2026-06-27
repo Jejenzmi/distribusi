@@ -23,6 +23,7 @@ import SFA from "./pages/SFA";
 import Legal from "./pages/Legal";
 import Portal from "./pages/Portal";
 import Transfers from "./pages/Transfers";
+import UomSetup from "./pages/UomSetup";
 import Audit from "./pages/Audit";
 
 function Protected({ children }: { children: React.ReactNode }) {
@@ -47,6 +48,7 @@ export default function App() {
         <Route path="/customers" element={<Customers />} />
         <Route path="/vendors" element={<Vendors />} />
         <Route path="/warehouses" element={<Warehouses />} />
+        <Route path="/uom-setup" element={<UomSetup />} />
         <Route path="/inventory" element={<Inventory />} />
         <Route path="/transfers" element={<Transfers />} />
         <Route path="/sales" element={<Sales />} />

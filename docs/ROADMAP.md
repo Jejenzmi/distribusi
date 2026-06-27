@@ -24,6 +24,8 @@ Status fondasi (build awal) vs cakupan penuh quotation 008/QUO-ZMI/JUN/2026.
 | Dashboard & BI ringkas | ✅ | KPI penjualan, AR/AP, stok menipis, SO terbaru |
 | Portal Mitra | ✅ | Self-service login terpisah (token isolated) — pelanggan/vendor lihat pesanan, faktur, pengiriman, poin mereka sendiri |
 | Multi-cabang + Transfer Barang | ✅ | 18 cabang + gudang, outlet per-channel (8 segmen); permintaan cabang→pusat → approve → kirim → terima, dengan akuntansi **Persediaan Dalam Perjalanan** (goods-in-transit) |
+| Satuan Berjenjang (Multi-UoM) | ✅ | Konversi Karton⊃Box⊃Botol⊃Satuan per produk; valuasi & retur dihitung ke satuan dasar (retur kemasan campur dinilai benar) |
+| Mobile native | ✅ | GPS device (geolocator) + Kamera (image_picker) di check-in + Leaflet (flutter_map) live tracking pengiriman |
 | **Mobile App (Flutter)** | ✅ | App lapangan di `mobile/` — login JWT, dashboard KPI, SFA (kinerja + check-in kunjungan), penjualan, profil |
 
 ## 🔜 Belum dibuat (penyempurnaan)

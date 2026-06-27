@@ -5,6 +5,7 @@ import { ok, asyncHandler, ApiError } from "../lib/http.js";
 import { nextDocNumber } from "../lib/sequence.js";
 import { moveStock } from "../services/inventory.js";
 import { postJournal, ACC } from "../services/accounting.js";
+import { factorToBase } from "../lib/uom.js";
 import { audit } from "../lib/audit.js";
 
 const router = Router();
@@ -12,8 +13,9 @@ const VAT_RATE = 0.11;
 
 const itemSchema = z.object({
   productId: z.string().min(1),
-  qty: z.coerce.number().positive(),
-  price: z.coerce.number().nonnegative(),
+  qty: z.coerce.number().positive(), // qty dalam satuan `uomId` (default: satuan dasar)
+  uomId: z.string().optional(),      // kemasan: karton/box/botol/dst
+  price: z.coerce.number().nonnegative(), // harga per SATUAN DASAR
 });
 const createSchema = z.object({
   salesOrderId: z.string().min(1),
@@ -60,14 +62,20 @@ router.post(
     if (!so) throw ApiError.notFound("Sales order tidak ditemukan");
     if (so.status !== "INVOICED") throw ApiError.badRequest("Hanya order yang sudah difaktur bisa diretur");
 
-    // Validate returned qty does not exceed sold qty per product.
+    // Konversi tiap item ke SATUAN DASAR (Karton/Box/Botol → satuan), lalu nilai = qtyBase × harga/satuan dasar.
+    const lines: { productId: string; qty: number; price: number; subtotal: number }[] = [];
     for (const it of input.items) {
       const sold = so.items.find((s) => s.productId === it.productId);
       if (!sold) throw ApiError.badRequest("Produk tidak ada pada order asal");
-      if (it.qty > Number(sold.qty)) throw ApiError.badRequest(`Qty retur melebihi qty terjual untuk produk tsb`);
+      const factor = await factorToBase(prisma, it.productId, it.uomId);
+      const qtyBase = it.qty * factor;
+      if (qtyBase > Number(sold.qty) + 0.0001) {
+        throw ApiError.badRequest(`Qty retur (${qtyBase} satuan) melebihi qty terjual (${Number(sold.qty)} satuan)`);
+      }
+      lines.push({ productId: it.productId, qty: qtyBase, price: it.price, subtotal: qtyBase * it.price });
     }
 
-    const subtotal = input.items.reduce((s, i) => s + i.qty * i.price, 0);
+    const subtotal = lines.reduce((s, i) => s + i.subtotal, 0);
     const taxAmount = input.withTax ? subtotal * VAT_RATE : 0;
 
     const ret = await prisma.$transaction(async (tx) => {
@@ -82,9 +90,7 @@ router.post(
           subtotal,
           taxAmount,
           total: subtotal + taxAmount,
-          items: {
-            create: input.items.map((i) => ({ productId: i.productId, qty: i.qty, price: i.price, subtotal: i.qty * i.price })),
-          },
+          items: { create: lines },
         },
         include: { items: true, customer: true },
       });
