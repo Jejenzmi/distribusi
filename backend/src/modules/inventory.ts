@@ -1,7 +1,7 @@
 import { Router } from "express";
 import { z } from "zod";
 import { prisma } from "../lib/prisma.js";
-import { ok, asyncHandler } from "../lib/http.js";
+import { ok, asyncHandler, ApiError } from "../lib/http.js";
 import { moveStock } from "../services/inventory.js";
 import { addCostLayer, consumeCost } from "../services/valuation.js";
 import { postJournal, ACC } from "../services/accounting.js";
