@@ -14,7 +14,7 @@ interface Order {
   vendor: { name: string };
   bill?: { number: string } | null;
 }
-interface Line { productId: string; qty: number; price: number; uomId?: string }
+interface Line { productId: string; qty: number; price: number; uomId?: string; batchNo?: string; expiryDate?: string }
 
 export default function Purchasing() {
   const qc = useQueryClient();
@@ -32,7 +32,7 @@ export default function Purchasing() {
   const orders = useQuery({ queryKey: ["purchase-orders"], queryFn: () => unwrap<Order[]>(api.get("/purchasing/orders")) });
 
   const create = useMutation({
-    mutationFn: () => unwrap(api.post("/purchasing/orders", { vendorId, warehouseId, withTax, items: lines.filter((l) => l.productId && l.qty > 0).map((l) => ({ productId: l.productId, qty: l.qty, price: l.price, uomId: l.uomId || undefined })) })),
+    mutationFn: () => unwrap(api.post("/purchasing/orders", { vendorId, warehouseId, withTax, items: lines.filter((l) => l.productId && l.qty > 0).map((l) => ({ productId: l.productId, qty: l.qty, price: l.price, uomId: l.uomId || undefined, batchNo: l.batchNo || undefined, expiryDate: l.expiryDate || undefined })) })),
     onSuccess: () => { qc.invalidateQueries({ queryKey: ["purchase-orders"] }); setOpen(false); reset(); },
     onError: (e) => setError(apiError(e)),
   });
@@ -99,18 +99,31 @@ export default function Purchasing() {
 
             <div className="space-y-2">
               <div className="text-xs font-medium text-slate-600">Item</div>
-              {lines.map((l, i) => (
-                <div key={i} className="flex gap-2 items-center">
-                  <Select className="flex-1" value={l.productId} onChange={(e) => pickProduct(i, e.target.value)}>
-                    <option value="">— produk —</option>
-                    {products.data?.map((p) => <option key={p.id} value={p.id}>{p.name}</option>)}
-                  </Select>
-                  <Input className="w-16" type="number" value={l.qty} onChange={(e) => setLine(i, { qty: Number(e.target.value) })} />
-                  <Input className="w-28" type="number" value={l.price} onChange={(e) => setLine(i, { price: Number(e.target.value) })} />
-                  <UomSelect productId={l.productId} value={l.uomId ?? ""} onChange={(u) => setLine(i, { uomId: u })} className="w-24" />
-                  <button onClick={() => setLines(lines.filter((_, idx) => idx !== i))} className="text-red-400 hover:text-red-600 px-1">×</button>
+              {lines.map((l, i) => {
+                const prod = products.data?.find((x) => x.id === l.productId) as any;
+                return (
+                <div key={i} className="border border-slate-100 rounded-lg p-2">
+                  <div className="flex gap-2 items-center">
+                    <Select className="flex-1" value={l.productId} onChange={(e) => pickProduct(i, e.target.value)}>
+                      <option value="">— produk —</option>
+                      {products.data?.map((p) => <option key={p.id} value={p.id}>{p.name}</option>)}
+                    </Select>
+                    <Input className="w-16" type="number" value={l.qty} onChange={(e) => setLine(i, { qty: Number(e.target.value) })} />
+                    <Input className="w-28" type="number" value={l.price} onChange={(e) => setLine(i, { price: Number(e.target.value) })} />
+                    <UomSelect productId={l.productId} value={l.uomId ?? ""} onChange={(u) => setLine(i, { uomId: u })} className="w-24" />
+                    <button onClick={() => setLines(lines.filter((_, idx) => idx !== i))} className="text-red-400 hover:text-red-600 px-1">×</button>
+                  </div>
+                  {prod?.trackExpiry && (
+                    <div className="flex gap-2 items-center mt-2 pl-1">
+                      <span className="text-[11px] text-rose-600 font-semibold">Batch/ED:</span>
+                      <Input className="w-32" placeholder="No. Batch" value={l.batchNo ?? ""} onChange={(e) => setLine(i, { batchNo: e.target.value })} />
+                      <Input className="w-40" type="date" value={l.expiryDate ?? ""} onChange={(e) => setLine(i, { expiryDate: e.target.value })} />
+                      <span className="text-[11px] text-slate-400">tanggal kadaluarsa</span>
+                    </div>
+                  )}
                 </div>
-              ))}
+                );
+              })}
               <Button variant="secondary" onClick={() => setLines([...lines, { productId: "", qty: 1, price: 0 }])}>+ Baris</Button>
             </div>
 

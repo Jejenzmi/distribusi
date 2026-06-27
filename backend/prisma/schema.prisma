@@ -164,6 +164,7 @@ model Product {
   costPrice   Decimal          @default(0) @db.Decimal(18, 2)
   salePrice   Decimal          @default(0) @db.Decimal(18, 2)
   minStock    Decimal          @default(0) @db.Decimal(18, 2) // reorder point
+  trackExpiry Boolean          @default(false) // produk dengan batch & kadaluarsa (FEFO) — obat/makanan
   isActive    Boolean          @default(true)
   stock       StockBalance[]
   movements   StockMovement[]
@@ -357,6 +358,8 @@ model PurchaseOrderItem {
   qty       Decimal       @db.Decimal(18, 2)
   price     Decimal       @db.Decimal(18, 2)
   subtotal  Decimal       @db.Decimal(18, 2)
+  batchNo   String?       // no batch/lot (utk produk ber-kadaluarsa)
+  expiryDate DateTime?     // tgl kadaluarsa batch ini
 }
 
 model Bill {
@@ -841,10 +844,13 @@ model CostLayer {
   warehouseId  String
   unitCost     Decimal  @db.Decimal(18, 2)
   qtyRemaining Decimal  @db.Decimal(18, 4)
+  batchNo      String? // no batch/lot (obat/makanan)
+  expiryDate   DateTime? // tanggal kadaluarsa (FEFO)
   refType      String? // PO | RMA | TF | OPENING
   refId        String?
   createdAt    DateTime @default(now())
   @@index([productId, warehouseId, seq])
+  @@index([expiryDate])
 }
 
 // ───────────────────────── Notifikasi (realtime) ─────────────────────────

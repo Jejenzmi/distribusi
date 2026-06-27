@@ -132,6 +132,7 @@ router.use(
       costPrice: dec.optional(),
       salePrice: dec.optional(),
       minStock: dec.optional(),
+      trackExpiry: z.boolean().optional(),
     }),
     updateSchema: z.object({
       name: z.string().min(1).optional(),
@@ -143,6 +144,7 @@ router.use(
       costPrice: dec.optional(),
       salePrice: dec.optional(),
       minStock: dec.optional(),
+      trackExpiry: z.boolean().optional(),
       isActive: z.boolean().optional(),
     }),
   }),

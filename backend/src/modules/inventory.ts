@@ -100,6 +100,48 @@ router.get(
   }),
 );
 
+// Monitoring Kadaluarsa: batch (cost layer) yang sudah/akan kadaluarsa ≤ N hari.
+router.get(
+  "/expiring",
+  asyncHandler(async (req, res) => {
+    const days = Number(req.query.days ?? 90);
+    const now = new Date();
+    const horizon = new Date(now.getTime() + days * 86400000);
+    const layers = await prisma.costLayer.findMany({
+      where: { qtyRemaining: { gt: 0 }, expiryDate: { not: null, lte: horizon } },
+      orderBy: { expiryDate: "asc" },
+    });
+    const productIds = [...new Set(layers.map((l) => l.productId))];
+    const whIds = [...new Set(layers.map((l) => l.warehouseId))];
+    const [products, warehouses] = await Promise.all([
+      prisma.product.findMany({ where: { id: { in: productIds } }, select: { id: true, sku: true, name: true } }),
+      prisma.warehouse.findMany({ where: { id: { in: whIds } }, select: { id: true, name: true } }),
+    ]);
+    const pmap = new Map(products.map((p) => [p.id, p]));
+    const wmap = new Map(warehouses.map((w) => [w.id, w]));
+    const rows = layers.map((l) => {
+      const d = Math.ceil((new Date(l.expiryDate!).getTime() - now.getTime()) / 86400000);
+      return {
+        product: pmap.get(l.productId)?.name ?? "-",
+        sku: pmap.get(l.productId)?.sku ?? "-",
+        warehouse: wmap.get(l.warehouseId)?.name ?? "-",
+        batchNo: l.batchNo ?? "-",
+        expiryDate: l.expiryDate,
+        qty: Number(l.qtyRemaining),
+        value: Number(l.qtyRemaining) * Number(l.unitCost),
+        daysToExpiry: d,
+        level: d < 0 ? "EXPIRED" : d <= 30 ? "CRITICAL" : d <= 90 ? "WARNING" : "OK",
+      };
+    });
+    ok(res, {
+      rows,
+      expired: rows.filter((r) => r.level === "EXPIRED").length,
+      critical: rows.filter((r) => r.level === "CRITICAL").length,
+      expiredValue: rows.filter((r) => r.level === "EXPIRED").reduce((s, r) => s + r.value, 0),
+    });
+  }),
+);
+
 // Laporan Nilai Persediaan Total (semua produk) — untuk lampiran neraca.
 // Nilai = jumlah lapisan biaya tersisa (qtyRemaining × unitCost) per produk.
 router.get(

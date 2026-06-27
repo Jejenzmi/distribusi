@@ -8,6 +8,7 @@ interface Product {
   barcode?: string;
   name: string;
   brand?: string;
+  trackExpiry?: boolean;
   category?: { name: string };
   principal?: { name: string };
   uom?: { code: string };
@@ -35,6 +36,7 @@ export default function Products() {
         { header: "Merek", render: (r) => r.brand ?? "-" },
         { header: "Prinsipal", render: (r) => r.principal?.name ?? "-" },
         { header: "Satuan", render: (r) => r.uom?.code ?? "-" },
+        { header: "ED?", render: (r) => r.trackExpiry ? <span className="inline-flex px-2 py-0.5 rounded-full text-[11px] font-bold bg-rose-100 text-rose-700">Batch/ED</span> : <span className="text-slate-300 text-xs">-</span> },
         { header: "Harga Jual", render: (r) => fmtIDR(r.salePrice) },
       ]}
       fields={[
@@ -48,6 +50,7 @@ export default function Products() {
         { name: "costPrice", label: "Harga Beli", type: "number" },
         { name: "salePrice", label: "Harga Jual", type: "number" },
         { name: "minStock", label: "Min Stok (ROP)", type: "number" },
+        { name: "trackExpiry", label: "Lacak Batch & Kadaluarsa (FEFO) — untuk obat/makanan", type: "checkbox" },
       ]}
     />
   );

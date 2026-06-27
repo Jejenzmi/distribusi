@@ -18,6 +18,8 @@ const itemSchema = z.object({
   qty: z.coerce.number().positive(), // dalam satuan `uomId` (default: satuan dasar)
   uomId: z.string().optional(),
   price: z.coerce.number().nonnegative(), // per satuan dasar
+  batchNo: z.string().optional(), // no batch/lot (produk ber-kadaluarsa)
+  expiryDate: z.coerce.date().optional(), // tgl kadaluarsa
 });
 const createSchema = z.object({
   vendorId: z.string().min(1),
@@ -60,7 +62,7 @@ router.post(
     const lines = [];
     for (const i of input.items) {
       const qtyBase = i.qty * (await factorToBase(prisma, i.productId, i.uomId));
-      lines.push({ productId: i.productId, qty: qtyBase, price: i.price, subtotal: qtyBase * i.price });
+      lines.push({ productId: i.productId, qty: qtyBase, price: i.price, subtotal: qtyBase * i.price, batchNo: i.batchNo ?? null, expiryDate: i.expiryDate ?? null });
     }
     const subtotal = lines.reduce((s, i) => s + i.subtotal, 0);
     const taxAmount = input.withTax ? subtotal * (await getPpnRate()) : 0;
@@ -108,7 +110,7 @@ router.post(
       for (const it of order.items) {
         const qty = Number(it.qty);
         // 1) Lapisan biaya untuk FIFO/LIFO: catat qty pada harga beli ini.
-        await addCostLayer(tx, { productId: it.productId, warehouseId: order.warehouseId, qty, unitCost: Number(it.price), refType: "PO", refId: order.id });
+        await addCostLayer(tx, { productId: it.productId, warehouseId: order.warehouseId, qty, unitCost: Number(it.price), refType: "PO", refId: order.id, batchNo: it.batchNo, expiryDate: it.expiryDate });
         // 2) costPrice = rata-rata bergerak (sumber nilai utk metode AVERAGE & tampilan BI).
         const agg = await tx.stockBalance.aggregate({ _sum: { qty: true }, where: { productId: it.productId } });
         const oldQty = Number(agg._sum.qty ?? 0);

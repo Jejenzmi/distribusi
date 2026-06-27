@@ -24,7 +24,7 @@ interface Movement {
 
 export default function Inventory() {
   const qc = useQueryClient();
-  const [tab, setTab] = useState<"stock" | "movements" | "valuation">("stock");
+  const [tab, setTab] = useState<"stock" | "movements" | "valuation" | "expiry">("stock");
   const [adjust, setAdjust] = useState<StockRow | null>(null);
   const [cardFor, setCardFor] = useState<StockRow | null>(null);
   const [qty, setQty] = useState("");
@@ -40,6 +40,7 @@ export default function Inventory() {
   });
   const company = useQuery({ queryKey: ["settings"], queryFn: () => unwrap<any>(api.get("/settings")) });
   const valuation = useQuery({ queryKey: ["valuation"], queryFn: () => unwrap<any>(api.get("/inventory/valuation")), enabled: tab === "valuation" });
+  const expiry = useQuery({ queryKey: ["expiring"], queryFn: () => unwrap<any>(api.get("/inventory/expiring?days=120")), enabled: tab === "expiry" });
 
   function exportCardCSV(c: any) {
     const rows: (string | number)[][] = [];
@@ -112,6 +113,7 @@ export default function Inventory() {
         <Button variant={tab === "stock" ? "primary" : "secondary"} onClick={() => setTab("stock")}>Saldo Stok</Button>
         <Button variant={tab === "movements" ? "primary" : "secondary"} onClick={() => setTab("movements")}>Kartu Stok</Button>
         <Button variant={tab === "valuation" ? "primary" : "secondary"} onClick={() => setTab("valuation")}>💰 Nilai Persediaan</Button>
+        <Button variant={tab === "expiry" ? "primary" : "secondary"} onClick={() => setTab("expiry")}>⏳ Kadaluarsa</Button>
       </div>
 
       {tab === "stock" && (
@@ -160,6 +162,38 @@ export default function Inventory() {
                 </tr>
               ))}
             </Table>
+          )}
+        </Card>
+      )}
+
+      {tab === "expiry" && (
+        <Card>
+          {expiry.isLoading || !expiry.data ? <div className="p-8 text-center text-slate-400">Memuat...</div> : (
+            <>
+              <div className="px-4 py-3 bg-rose-50 flex items-center gap-4 text-sm">
+                <span className="font-bold text-rose-700">⚠ {expiry.data.expired} batch KADALUARSA (Rp {fmtNum(Math.round(expiry.data.expiredValue))})</span>
+                <span className="text-amber-700">{expiry.data.critical} kritis (≤30 hari)</span>
+                <span className="text-slate-500">menampilkan batch ≤120 hari</span>
+              </div>
+              {!expiry.data.rows.length ? <Empty msg="Tidak ada batch mendekati kadaluarsa" /> : (
+                <Table head={["Produk", "SKU", "Gudang", "No. Batch", "Kadaluarsa", "Qty", "Sisa Hari", "Status"]}>
+                  {expiry.data.rows.map((r: any, i: number) => (
+                    <tr key={i} className="hover:bg-slate-50">
+                      <td className="px-4 py-2.5">{r.product}</td>
+                      <td className="px-4 py-2.5 text-slate-500">{r.sku}</td>
+                      <td className="px-4 py-2.5 text-slate-500">{r.warehouse}</td>
+                      <td className="px-4 py-2.5 font-mono">{r.batchNo}</td>
+                      <td className="px-4 py-2.5">{fmtDate(r.expiryDate)}</td>
+                      <td className="px-4 py-2.5 font-medium">{fmtNum(r.qty)}</td>
+                      <td className="px-4 py-2.5">{r.daysToExpiry < 0 ? `${-r.daysToExpiry} hr lewat` : `${r.daysToExpiry} hr`}</td>
+                      <td className="px-4 py-2.5">
+                        <span className={`inline-flex px-2 py-0.5 rounded-full text-[11px] font-bold ${r.level === "EXPIRED" ? "bg-red-100 text-red-700" : r.level === "CRITICAL" ? "bg-amber-100 text-amber-700" : "bg-slate-100 text-slate-600"}`}>{r.level}</span>
+                      </td>
+                    </tr>
+                  ))}
+                </Table>
+              )}
+            </>
           )}
         </Card>
       )}

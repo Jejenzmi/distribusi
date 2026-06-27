@@ -140,6 +140,7 @@ router.post(
           qty: Number(it.qty),
           method,
           fallbackUnitCost: Number(it.product.costPrice),
+          fefo: it.product.trackExpiry, // produk ber-kadaluarsa → FEFO + blokir expired
         });
         cogs += lineCogs;
         await moveStock(tx, {

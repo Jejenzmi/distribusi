@@ -1,4 +1,5 @@
 import type { Prisma } from "@prisma/client";
+import { ApiError } from "../lib/http.js";
 
 export type InventoryMethod = "FIFO" | "LIFO" | "AVERAGE";
 
@@ -8,7 +9,7 @@ export type InventoryMethod = "FIFO" | "LIFO" | "AVERAGE";
  */
 export async function addCostLayer(
   tx: Prisma.TransactionClient,
-  p: { productId: string; warehouseId: string; qty: number; unitCost: number; refType?: string; refId?: string },
+  p: { productId: string; warehouseId: string; qty: number; unitCost: number; refType?: string; refId?: string; batchNo?: string | null; expiryDate?: Date | null },
 ) {
   if (p.qty <= 0) return;
   await tx.costLayer.create({
@@ -17,6 +18,8 @@ export async function addCostLayer(
       warehouseId: p.warehouseId,
       qtyRemaining: p.qty,
       unitCost: p.unitCost,
+      batchNo: p.batchNo ?? null,
+      expiryDate: p.expiryDate ?? null,
       refType: p.refType,
       refId: p.refId,
     },
@@ -37,10 +40,45 @@ export async function addCostLayer(
  */
 export async function consumeCost(
   tx: Prisma.TransactionClient,
-  p: { productId: string; warehouseId: string; qty: number; method: InventoryMethod; fallbackUnitCost: number },
+  p: { productId: string; warehouseId: string; qty: number; method: InventoryMethod; fallbackUnitCost: number; fefo?: boolean; now?: Date },
 ): Promise<number> {
   const need0 = Number(p.qty);
   if (need0 <= 0) return 0;
+
+  // ── FEFO (produk ber-kadaluarsa): keluarkan batch yang paling cepat kadaluarsa
+  //    lebih dulu, dan TOLAK batch yang sudah kadaluarsa (tidak boleh dijual). ──
+  if (p.fefo) {
+    const now = p.now ?? new Date();
+    const fetchF = () =>
+      tx.costLayer.findMany({
+        where: { productId: p.productId, warehouseId: p.warehouseId, qtyRemaining: { gt: 0 }, OR: [{ expiryDate: null }, { expiryDate: { gte: now } }] },
+        orderBy: [{ expiryDate: "asc" }, { seq: "asc" }],
+      });
+    let layers = await fetchF();
+    const avail = layers.reduce((s, l) => s + Number(l.qtyRemaining), 0);
+    if (avail < need0 - 1e-6) {
+      // Cek apakah kekurangan tertutup oleh batch yang KADALUARSA → blokir penjualan.
+      const all = await tx.costLayer.findMany({ where: { productId: p.productId, warehouseId: p.warehouseId, qtyRemaining: { gt: 0 } } });
+      const allAvail = all.reduce((s, l) => s + Number(l.qtyRemaining), 0);
+      if (allAvail >= need0 - 1e-6) {
+        throw ApiError.badRequest("Stok yang tersedia sudah/akan kadaluarsa — tidak boleh dijual (FEFO). Lakukan write-off batch kadaluarsa dulu.");
+      }
+      // Benar-benar belum ada batch (stok lama) → layer pembuka tanpa kadaluarsa.
+      await tx.costLayer.create({ data: { productId: p.productId, warehouseId: p.warehouseId, qtyRemaining: need0 - allAvail, unitCost: p.fallbackUnitCost, refType: "OPENING" } });
+      layers = await fetchF();
+    }
+    let need = need0;
+    let cost = 0;
+    for (const l of layers) {
+      if (need <= 1e-9) break;
+      const take = Math.min(Number(l.qtyRemaining), need);
+      cost += take * Number(l.unitCost);
+      await tx.costLayer.update({ where: { id: l.id }, data: { qtyRemaining: Number(l.qtyRemaining) - take } });
+      need -= take;
+    }
+    return cost;
+  }
+
   const order: "asc" | "desc" = p.method === "LIFO" ? "desc" : "asc";
 
   const fetchLayers = () =>
