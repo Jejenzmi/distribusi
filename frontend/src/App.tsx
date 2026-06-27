@@ -22,6 +22,7 @@ import CRM from "./pages/CRM";
 import SFA from "./pages/SFA";
 import Legal from "./pages/Legal";
 import Portal from "./pages/Portal";
+import Transfers from "./pages/Transfers";
 import Audit from "./pages/Audit";
 
 function Protected({ children }: { children: React.ReactNode }) {
@@ -47,6 +48,7 @@ export default function App() {
         <Route path="/vendors" element={<Vendors />} />
         <Route path="/warehouses" element={<Warehouses />} />
         <Route path="/inventory" element={<Inventory />} />
+        <Route path="/transfers" element={<Transfers />} />
         <Route path="/sales" element={<Sales />} />
         <Route path="/purchasing" element={<Purchasing />} />
         <Route path="/returns" element={<Returns />} />

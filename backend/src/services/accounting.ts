@@ -14,6 +14,7 @@ export const ACC = {
   OPEX: "6-1000", // Beban Operasional
   VAT_OUT: "2-2000", // PPN Keluaran
   VAT_IN: "1-1400", // PPN Masukan
+  GOODS_IN_TRANSIT: "1-1350", // Persediaan Dalam Perjalanan (antar-gudang)
   FIXED_ASSET: "1-1500", // Aset Tetap
   ACCUM_DEP: "1-1600", // Akumulasi Penyusutan (kontra-aset)
   DEP_EXPENSE: "6-2000", // Beban Penyusutan

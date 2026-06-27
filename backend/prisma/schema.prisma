@@ -72,8 +72,10 @@ model Branch {
   name       String
   address    String?
   isActive   Boolean     @default(true)
+  isCentral  Boolean     @default(false) // true = kantor/gudang pusat
   users      User[]
   warehouses Warehouse[]
+  customers  Customer[]
   createdAt  DateTime    @default(now())
 }
 
@@ -86,6 +88,8 @@ model Warehouse {
   isActive  Boolean        @default(true)
   stock     StockBalance[]
   movements StockMovement[]
+  transfersFrom StockTransfer[] @relation("TransferFrom")
+  transfersTo   StockTransfer[] @relation("TransferTo")
   createdAt DateTime       @default(now())
 }
 
@@ -121,6 +125,7 @@ model Product {
   soItems     SalesOrderItem[]
   poItems     PurchaseOrderItem[]
   returnItems SalesReturnItem[]
+  transferItems StockTransferItem[]
   createdAt   DateTime         @default(now())
   updatedAt   DateTime         @updatedAt
 }
@@ -169,6 +174,9 @@ model Customer {
   email       String?
   address     String?
   npwp        String?
+  channel     String?      // segmen outlet: SUPERMARKET|MINIMARKET|PASAR|APOTEK|TOKO_OBAT|SALON|RUMAH_SAKIT|KLINIK
+  branchId    String?      // cabang yang melayani outlet ini
+  branch      Branch?      @relation(fields: [branchId], references: [id])
   creditLimit Decimal      @default(0) @db.Decimal(18, 2)
   isActive    Boolean      @default(true)
   orders      SalesOrder[]
@@ -386,6 +394,45 @@ model CreditNote {
   date          DateTime    @default(now())
   total         Decimal     @db.Decimal(18, 2)
   createdAt     DateTime    @default(now())
+}
+
+// ───────────── Transfer Antar-Gudang / Permintaan Cabang→Pusat ─────────────
+enum TransferStatus {
+  REQUESTED  // cabang mengajukan permintaan
+  APPROVED   // disetujui pusat
+  IN_TRANSIT // dikirim, barang dalam perjalanan
+  RECEIVED   // diterima cabang
+  REJECTED
+}
+
+model StockTransfer {
+  id              String              @id @default(cuid())
+  number          String              @unique // TF-xxxxx
+  fromWarehouseId String
+  fromWarehouse   Warehouse           @relation("TransferFrom", fields: [fromWarehouseId], references: [id])
+  toWarehouseId   String
+  toWarehouse     Warehouse           @relation("TransferTo", fields: [toWarehouseId], references: [id])
+  status          TransferStatus      @default(REQUESTED)
+  note            String?
+  totalCost       Decimal             @default(0) @db.Decimal(18, 2)
+  requestedAt     DateTime            @default(now())
+  approvedAt      DateTime?
+  dispatchedAt    DateTime?
+  receivedAt      DateTime?
+  items           StockTransferItem[]
+  createdAt       DateTime            @default(now())
+  updatedAt       DateTime            @updatedAt
+}
+
+model StockTransferItem {
+  id         String        @id @default(cuid())
+  transferId String
+  transfer   StockTransfer @relation(fields: [transferId], references: [id], onDelete: Cascade)
+  productId  String
+  product    Product       @relation(fields: [productId], references: [id])
+  qty        Decimal       @db.Decimal(18, 2)
+  cost       Decimal       @db.Decimal(18, 2) // HPP per unit (snapshot)
+  subtotal   Decimal       @db.Decimal(18, 2)
 }
 
 // ───────────────────────── Portal Mitra ─────────────────────────

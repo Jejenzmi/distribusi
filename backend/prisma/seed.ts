@@ -18,6 +18,7 @@ const CHART_OF_ACCOUNTS = [
   { code: "1-1000", name: "Kas & Bank", type: "ASSET" },
   { code: "1-1200", name: "Piutang Usaha", type: "ASSET" },
   { code: "1-1300", name: "Persediaan Barang", type: "ASSET" },
+  { code: "1-1350", name: "Persediaan Dalam Perjalanan", type: "ASSET" },
   { code: "1-1400", name: "PPN Masukan", type: "ASSET" },
   { code: "2-1000", name: "Hutang Usaha", type: "LIABILITY" },
   { code: "2-2000", name: "PPN Keluaran", type: "LIABILITY" },
@@ -85,19 +86,43 @@ async function main() {
   // Branch + Warehouses
   const branch = await prisma.branch.upsert({
     where: { code: "HO" },
-    create: { code: "HO", name: "Kantor Pusat Jakarta", address: "Jl. Rawaterate 1 No. 6, Pulogadung, Jakarta Timur" },
-    update: {},
+    create: { code: "HO", name: "Kantor Pusat Jakarta", address: "Jl. Rawaterate 1 No. 6, Pulogadung, Jakarta Timur", isCentral: true },
+    update: { isCentral: true },
   });
   const whMain = await prisma.warehouse.upsert({
     where: { code: "WH-01" },
-    create: { code: "WH-01", name: "Gudang Utama", branchId: branch.id },
-    update: {},
+    create: { code: "WH-01", name: "Gudang Pusat (DC)", branchId: branch.id },
+    update: { name: "Gudang Pusat (DC)" },
   });
   await prisma.warehouse.upsert({
     where: { code: "WH-02" },
     create: { code: "WH-02", name: "Gudang Transit", branchId: branch.id },
     update: {},
   });
+
+  // 17 cabang regional di seluruh Indonesia (total 18 dengan pusat), masing-masing 1 gudang
+  const REGIONAL = [
+    "Bandung", "Semarang", "Surabaya", "Yogyakarta", "Medan", "Palembang",
+    "Pekanbaru", "Makassar", "Manado", "Denpasar", "Balikpapan", "Banjarmasin",
+    "Pontianak", "Batam", "Lampung", "Padang", "Malang",
+  ];
+  const branchWarehouses: Record<string, string> = {};
+  for (let i = 0; i < REGIONAL.length; i++) {
+    const city = REGIONAL[i];
+    const code = `CB-${String(i + 1).padStart(2, "0")}`;
+    const b = await prisma.branch.upsert({
+      where: { code },
+      create: { code, name: `Cabang ${city}`, address: city },
+      update: {},
+    });
+    const wcode = `WH-${city.substring(0, 3).toUpperCase()}`;
+    const w = await prisma.warehouse.upsert({
+      where: { code: wcode },
+      create: { code: wcode, name: `Gudang Cabang ${city}`, branchId: b.id },
+      update: {},
+    });
+    branchWarehouses[city] = w.id;
+  }
 
   // Users
   const passwordHash = await bcrypt.hash("admin123", 10);
@@ -149,8 +174,28 @@ async function main() {
   }
 
   // Customers + Vendors
-  await prisma.customer.upsert({ where: { code: "CUST-001" }, create: { code: "CUST-001", name: "Toko Sumber Rejeki", phone: "0812345678", address: "Bekasi", npwp: "02.345.678.9-012.000", creditLimit: 50000000 }, update: { npwp: "02.345.678.9-012.000" } });
-  await prisma.customer.upsert({ where: { code: "CUST-002" }, create: { code: "CUST-002", name: "Apotek Sehat Sentosa", phone: "0898765432", address: "Jakarta", npwp: "03.456.789.0-123.000", creditLimit: 30000000 }, update: { npwp: "03.456.789.0-123.000" } });
+  await prisma.customer.upsert({ where: { code: "CUST-001" }, create: { code: "CUST-001", name: "Toko Sumber Rejeki", phone: "0812345678", address: "Bekasi", npwp: "02.345.678.9-012.000", creditLimit: 50000000, channel: "MINIMARKET", branchId: branch.id }, update: { npwp: "02.345.678.9-012.000", channel: "MINIMARKET", branchId: branch.id } });
+  await prisma.customer.upsert({ where: { code: "CUST-002" }, create: { code: "CUST-002", name: "Apotek Sehat Sentosa", phone: "0898765432", address: "Jakarta", npwp: "03.456.789.0-123.000", creditLimit: 30000000, channel: "APOTEK", branchId: branch.id }, update: { npwp: "03.456.789.0-123.000", channel: "APOTEK", branchId: branch.id } });
+
+  // Contoh outlet per segmen (representasi dari 50.000 outlet) tersebar di cabang
+  const OUTLETS = [
+    { code: "OUT-SM01", name: "Supermarket Mega Bandung", channel: "SUPERMARKET", city: "Bandung", limit: 100000000 },
+    { code: "OUT-MM01", name: "Minimarket Cepat Surabaya", channel: "MINIMARKET", city: "Surabaya", limit: 25000000 },
+    { code: "OUT-PS01", name: "Kios Pasar Johar Semarang", channel: "PASAR", city: "Semarang", limit: 10000000 },
+    { code: "OUT-AP01", name: "Apotek Kimia Medan", channel: "APOTEK", city: "Medan", limit: 40000000 },
+    { code: "OUT-TO01", name: "Toko Obat Sehat Makassar", channel: "TOKO_OBAT", city: "Makassar", limit: 15000000 },
+    { code: "OUT-SL01", name: "Salon Cantik Denpasar", channel: "SALON", city: "Denpasar", limit: 8000000 },
+    { code: "OUT-RS01", name: "RS Harapan Bunda Palembang", channel: "RUMAH_SAKIT", city: "Palembang", limit: 200000000 },
+    { code: "OUT-KL01", name: "Klinik Sehat Yogyakarta", channel: "KLINIK", city: "Yogyakarta", limit: 50000000 },
+  ];
+  for (const o of OUTLETS) {
+    const br = await prisma.branch.findFirst({ where: { name: `Cabang ${o.city}` } });
+    await prisma.customer.upsert({
+      where: { code: o.code },
+      create: { code: o.code, name: o.name, channel: o.channel, address: o.city, branchId: br?.id, creditLimit: o.limit },
+      update: { channel: o.channel, branchId: br?.id },
+    });
+  }
   await prisma.vendor.upsert({ where: { code: "VEN-001" }, create: { code: "VEN-001", name: "PT Inti Pangan Sejahtera", phone: "0211234567", address: "Pulogadung", npwp: "04.567.890.1-234.000" }, update: { npwp: "04.567.890.1-234.000" } });
   await prisma.vendor.upsert({ where: { code: "VEN-002" }, create: { code: "VEN-002", name: "CV Mitra Pasokan", phone: "0227654321", address: "Bandung", npwp: "05.678.901.2-345.000" }, update: { npwp: "05.678.901.2-345.000" } });
 
