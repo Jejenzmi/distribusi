@@ -10,6 +10,7 @@ export default function Receivables() {
   const qc = useQueryClient();
   const [tab, setTab] = useState<"ar" | "ap">("ar");
   const [pay, setPay] = useState<Invoice | null>(null);
+  const [payBill, setPayBill] = useState<Bill | null>(null);
   const [amount, setAmount] = useState("");
   const [error, setError] = useState("");
 
@@ -19,6 +20,11 @@ export default function Receivables() {
   const doPay = useMutation({
     mutationFn: () => unwrap(api.post(`/finance/invoices/${pay!.id}/pay`, { amount: Number(amount) })),
     onSuccess: () => { qc.invalidateQueries({ queryKey: ["invoices"] }); qc.invalidateQueries({ queryKey: ["dashboard"] }); setPay(null); setAmount(""); setError(""); },
+    onError: (e) => setError(apiError(e)),
+  });
+  const doPayBill = useMutation({
+    mutationFn: () => unwrap(api.post(`/finance/bills/${payBill!.id}/pay`, { amount: Number(amount) })),
+    onSuccess: () => { qc.invalidateQueries({ queryKey: ["bills"] }); qc.invalidateQueries({ queryKey: ["dashboard"] }); setPayBill(null); setAmount(""); setError(""); },
     onError: (e) => setError(apiError(e)),
   });
 
@@ -60,21 +66,42 @@ export default function Receivables() {
       {tab === "ap" && (
         <Card>
           {bills.isLoading ? <div className="p-8 text-center text-slate-400">Memuat...</div> : !bills.data?.length ? <Empty /> : (
-            <Table head={["Tagihan", "Vendor", "Jatuh Tempo", "Total", "Terbayar", "Sisa", "Status"]}>
-              {bills.data.map((b) => (
+            <Table head={["Tagihan", "Vendor", "Jatuh Tempo", "Total", "Terbayar", "Sisa", "Status", ""]}>
+              {bills.data.map((b) => {
+                const sisa = Number(b.total) - Number(b.paidAmount) - Number((b as any).debitedAmount ?? 0);
+                return (
                 <tr key={b.id} className="hover:bg-slate-50">
                   <td className="px-4 py-3 font-medium">{b.number}</td>
                   <td className="px-4 py-3">{b.vendor.name}</td>
                   <td className="px-4 py-3 text-slate-500">{b.dueDate ? fmtDate(b.dueDate) : "-"}</td>
                   <td className="px-4 py-3">{fmtIDR(b.total)}</td>
                   <td className="px-4 py-3 text-slate-500">{fmtIDR(b.paidAmount)}</td>
-                  <td className="px-4 py-3 font-medium">{fmtIDR(Number(b.total) - Number(b.paidAmount))}</td>
+                  <td className="px-4 py-3 font-medium">{fmtIDR(sisa)}</td>
                   <td className="px-4 py-3"><Badge value={b.status} /></td>
+                  <td className="px-4 py-3 text-right">
+                    {b.status !== "PAID" && sisa > 0 && <Button variant="ghost" onClick={() => { setPayBill(b); setAmount(String(sisa)); setError(""); }}>Bayar</Button>}
+                  </td>
                 </tr>
-              ))}
+                );
+              })}
             </Table>
           )}
         </Card>
+      )}
+
+      {payBill && (
+        <Modal title={`Bayar Hutang ${payBill.number}`} onClose={() => setPayBill(null)}>
+          <div className="space-y-3">
+            <p className="text-sm text-slate-500">Vendor: <b>{payBill.vendor.name}</b> · Sisa hutang: <b>{fmtIDR(Number(payBill.total) - Number(payBill.paidAmount) - Number((payBill as any).debitedAmount ?? 0))}</b></p>
+            <Field label="Jumlah Bayar"><Input type="number" value={amount} onChange={(e) => setAmount(e.target.value)} /></Field>
+            <p className="text-[11px] text-slate-400">Jurnal otomatis: Dr Hutang Usaha / Cr Kas.</p>
+            {error && <div className="text-sm text-red-600 bg-red-50 rounded-lg px-3 py-2">{error}</div>}
+            <div className="flex justify-end gap-2">
+              <Button variant="secondary" onClick={() => setPayBill(null)}>Batal</Button>
+              <Button disabled={doPayBill.isPending || !amount} onClick={() => doPayBill.mutate()}>Bayar</Button>
+            </div>
+          </div>
+        </Modal>
       )}
 
       {pay && (

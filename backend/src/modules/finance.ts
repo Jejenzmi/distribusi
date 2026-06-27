@@ -3,7 +3,7 @@ import { z } from "zod";
 import { prisma } from "../lib/prisma.js";
 import { ok, asyncHandler, ApiError } from "../lib/http.js";
 import { crudRouter } from "../lib/crud.js";
-import { postJournal } from "../services/accounting.js";
+import { postJournal, ACC } from "../services/accounting.js";
 import { audit } from "../lib/audit.js";
 
 const router = Router();
@@ -85,7 +85,16 @@ router.post(
     if (!inv) throw ApiError.notFound("Invoice not found");
     const paid = Number(inv.paidAmount) + amount;
     const status = paid >= Number(inv.total) ? "PAID" : "PARTIAL";
-    const updated = await prisma.invoice.update({ where: { id: inv.id }, data: { paidAmount: paid, status } });
+    const updated = await prisma.$transaction(async (tx) => {
+      const u = await tx.invoice.update({ where: { id: inv.id }, data: { paidAmount: paid, status } });
+      // Penerimaan piutang: Dr Kas / Cr Piutang Usaha.
+      await postJournal(tx, {
+        memo: `Pembayaran piutang ${inv.number}`,
+        refType: "AR_PAYMENT", refId: inv.id,
+        lines: [{ accountCode: ACC.CASH, debit: amount }, { accountCode: ACC.AR, credit: amount }],
+      });
+      return u;
+    });
     await audit({ userId: req.user?.sub, action: "PAY", entity: "Invoice", entityId: inv.id, after: updated, ip: req.ip });
     ok(res, updated);
   }),
@@ -97,6 +106,31 @@ router.get(
   asyncHandler(async (_req, res) => {
     const rows = await prisma.bill.findMany({ include: { vendor: true }, orderBy: { createdAt: "desc" }, take: 100 });
     ok(res, rows);
+  }),
+);
+
+// ── Bayar Hutang (AP payment) ke vendor: Dr Hutang Usaha / Cr Kas ──
+router.post(
+  "/bills/:id/pay",
+  asyncHandler(async (req, res) => {
+    const amount = z.object({ amount: z.coerce.number().positive() }).parse(req.body).amount;
+    const bill = await prisma.bill.findUnique({ where: { id: req.params.id }, include: { vendor: true } });
+    if (!bill) throw ApiError.notFound("Tagihan tidak ditemukan");
+    const outstanding = Number(bill.total) - Number(bill.paidAmount) - Number(bill.debitedAmount);
+    if (amount > outstanding + 0.001) throw ApiError.badRequest(`Melebihi sisa hutang (Rp ${outstanding.toLocaleString("id-ID")})`);
+    const paid = Number(bill.paidAmount) + amount;
+    const status = paid + Number(bill.debitedAmount) >= Number(bill.total) - 0.001 ? "PAID" : "PARTIAL";
+    const updated = await prisma.$transaction(async (tx) => {
+      const u = await tx.bill.update({ where: { id: bill.id }, data: { paidAmount: paid, status } });
+      await postJournal(tx, {
+        memo: `Pembayaran hutang ${bill.number} ke ${bill.vendor.name}`,
+        refType: "AP_PAYMENT", refId: bill.id,
+        lines: [{ accountCode: ACC.AP, debit: amount }, { accountCode: ACC.CASH, credit: amount }],
+      });
+      return u;
+    });
+    await audit({ userId: req.user?.sub, action: "PAY", entity: "Bill", entityId: bill.id, after: updated, ip: req.ip });
+    ok(res, updated);
   }),
 );
 
@@ -114,6 +148,76 @@ router.get(
       return { id: a.id, code: a.code, name: a.name, type: a.type, debit, credit, balance: debit - credit };
     });
     ok(res, data);
+  }),
+);
+
+// Helper: rentang bulan dari "YYYY-MM"
+function monthRange(period?: string) {
+  if (!period || !/^\d{4}-\d{2}$/.test(period)) return undefined;
+  const [y, m] = period.split("-").map(Number);
+  return { gte: new Date(y, m - 1, 1), lt: new Date(y, m, 1) };
+}
+
+// ── Laporan Laba-Rugi (Income Statement) untuk satu periode ──
+router.get(
+  "/income-statement",
+  asyncHandler(async (req, res) => {
+    const range = monthRange(req.query.period as string);
+    const lines = await prisma.journalLine.findMany({
+      where: range ? { entry: { date: { gte: range.gte, lt: range.lt } } } : {},
+      include: { account: true },
+    });
+    const agg = new Map<string, { code: string; name: string; type: string; amount: number }>();
+    for (const l of lines) {
+      const a = l.account;
+      if (a.type !== "REVENUE" && a.type !== "EXPENSE") continue;
+      const e = agg.get(a.id) ?? { code: a.code, name: a.name, type: a.type, amount: 0 };
+      // Pendapatan normal kredit; beban normal debit.
+      e.amount += a.type === "REVENUE" ? Number(l.credit) - Number(l.debit) : Number(l.debit) - Number(l.credit);
+      agg.set(a.id, e);
+    }
+    const rows = [...agg.values()].filter((r) => Math.abs(r.amount) > 0.001);
+    const revenue = rows.filter((r) => r.type === "REVENUE").sort((a, b) => a.code.localeCompare(b.code));
+    const expense = rows.filter((r) => r.type === "EXPENSE").sort((a, b) => a.code.localeCompare(b.code));
+    const totalRevenue = revenue.reduce((s, r) => s + r.amount, 0);
+    const totalExpense = expense.reduce((s, r) => s + r.amount, 0);
+    ok(res, { period: req.query.period ?? "all", revenue, expense, totalRevenue, totalExpense, netIncome: totalRevenue - totalExpense });
+  }),
+);
+
+// ── Laporan Neraca (Balance Sheet) per tanggal ──
+router.get(
+  "/balance-sheet",
+  asyncHandler(async (req, res) => {
+    const asOf = req.query.asOf ? new Date(String(req.query.asOf) + "T23:59:59") : new Date();
+    const lines = await prisma.journalLine.findMany({ where: { entry: { date: { lte: asOf } } }, include: { account: true } });
+    const agg = new Map<string, { code: string; name: string; type: string; amount: number }>();
+    let income = 0;
+    for (const l of lines) {
+      const a = l.account;
+      if (a.type === "REVENUE") income += Number(l.credit) - Number(l.debit);
+      else if (a.type === "EXPENSE") income -= Number(l.debit) - Number(l.credit);
+      else {
+        const e = agg.get(a.id) ?? { code: a.code, name: a.name, type: a.type, amount: 0 };
+        // Aset normal debit; kewajiban & ekuitas normal kredit.
+        e.amount += a.type === "ASSET" ? Number(l.debit) - Number(l.credit) : Number(l.credit) - Number(l.debit);
+        agg.set(a.id, e);
+      }
+    }
+    const rows = [...agg.values()].filter((r) => Math.abs(r.amount) > 0.001).sort((a, b) => a.code.localeCompare(b.code));
+    const assets = rows.filter((r) => r.type === "ASSET");
+    const liabilities = rows.filter((r) => r.type === "LIABILITY");
+    const equity = rows.filter((r) => r.type === "EQUITY");
+    const totalAssets = assets.reduce((s, r) => s + r.amount, 0);
+    const totalLiabilities = liabilities.reduce((s, r) => s + r.amount, 0);
+    const totalEquity = equity.reduce((s, r) => s + r.amount, 0) + income; // + laba tahun berjalan
+    ok(res, {
+      asOf: asOf.toISOString().slice(0, 10),
+      assets, liabilities, equity,
+      currentEarnings: income,
+      totalAssets, totalLiabilities, totalEquity,
+      balanced: Math.abs(totalAssets - (totalLiabilities + totalEquity)) < 1,
+    });
   }),
 );
 
