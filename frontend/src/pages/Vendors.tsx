@@ -8,6 +8,7 @@ interface Vendor {
   address?: string;
   npwp?: string;
   isTransporter?: boolean;
+  isPrincipal?: boolean;
 }
 
 export default function Vendors() {
@@ -21,7 +22,13 @@ export default function Vendors() {
         { header: "Kode", render: (r) => <span className="font-medium">{r.code}</span> },
         { header: "Nama", render: (r) => r.name },
         { header: "Telepon", render: (r) => r.phone ?? "-" },
-        { header: "Jenis", render: (r) => r.isTransporter ? <span className="inline-flex px-2 py-0.5 rounded-full text-[11px] font-bold bg-purple-100 text-purple-700">🏭 Transporter</span> : <span className="text-slate-400 text-xs">Pemasok</span> },
+        { header: "Jenis", render: (r) => (
+          <div className="flex flex-wrap gap-1">
+            {r.isPrincipal && <span className="inline-flex px-2 py-0.5 rounded-full text-[11px] font-bold bg-blue-100 text-blue-700">🏷️ Prinsipal</span>}
+            {r.isTransporter && <span className="inline-flex px-2 py-0.5 rounded-full text-[11px] font-bold bg-purple-100 text-purple-700">🏭 Transporter</span>}
+            {!r.isPrincipal && !r.isTransporter && <span className="text-slate-400 text-xs">Pemasok</span>}
+          </div>
+        ) },
       ]}
       fields={[
         { name: "code", label: "Kode", required: true, editable: false },
@@ -30,7 +37,8 @@ export default function Vendors() {
         { name: "region", label: "Wilayah (Provinsi → Desa)", type: "address" },
         { name: "address", label: "Alamat Detail (jalan, no, RT/RW)" },
         { name: "npwp", label: "NPWP" },
-        { name: "isTransporter", label: "Perusahaan Transporter / Forwarder (muncul di pilihan Logistik)", type: "checkbox" },
+        { name: "isPrincipal", label: "Prinsipal (pemilik merek/produsen yang produknya didistribusikan DBM)", type: "checkbox" },
+        { name: "isTransporter", label: "Transporter / Forwarder (muncul di pilihan Logistik)", type: "checkbox" },
       ]}
     />
   );

@@ -154,6 +154,9 @@ model Product {
   name        String
   categoryId  String?
   category    ProductCategory? @relation(fields: [categoryId], references: [id])
+  principalId String?          // prinsipal (pemilik merek/produsen) — DBM hanya distribusi
+  principal   Vendor?          @relation("PrincipalProducts", fields: [principalId], references: [id])
+  brand       String?          // merek produk
   uomId       String           // satuan DASAR (terkecil); harga & stok per satuan dasar
   uom         Uom              @relation(fields: [uomId], references: [id])
   uoms        ProductUom[]     // konversi kemasan berjenjang
@@ -252,11 +255,13 @@ model Vendor {
   districtCode String?
   villageCode  String?
   isTransporter Boolean      @default(false) // true = perusahaan forwarder/angkutan (muncul di pilihan Logistik)
+  isPrincipal Boolean        @default(false) // true = prinsipal (pemilik merek/produsen yang produknya didistribusikan DBM)
   isActive  Boolean         @default(true)
   orders    PurchaseOrder[]
   bills     Bill[]
   returns   PurchaseReturn[]
   debitNotes DebitNote[]
+  principalProducts Product[] @relation("PrincipalProducts")
   createdAt DateTime        @default(now())
 }
 

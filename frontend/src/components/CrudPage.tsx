@@ -29,6 +29,7 @@ interface Props<T> {
   columns: ColumnDef<T>[];
   fields: FieldDef[];
   searchable?: boolean;
+  headerExtra?: React.ReactNode; // tombol tambahan di header (mis. Impor)
 }
 
 export function CrudPage<T extends { id: string }>({
@@ -39,6 +40,7 @@ export function CrudPage<T extends { id: string }>({
   columns,
   fields,
   searchable = true,
+  headerExtra,
 }: Props<T>) {
   const qc = useQueryClient();
   const [q, setQ] = useState("");
@@ -118,7 +120,7 @@ export function CrudPage<T extends { id: string }>({
       <PageHeader
         title={title}
         subtitle={subtitle}
-        action={<Button onClick={openCreate}>+ Tambah</Button>}
+        action={<div className="flex gap-2">{headerExtra}<Button onClick={openCreate}>+ Tambah</Button></div>}
       />
 
       {searchable && (

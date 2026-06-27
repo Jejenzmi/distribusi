@@ -120,11 +120,13 @@ router.use(
     model: "product",
     entity: "Product",
     searchFields: ["sku", "name"],
-    include: { category: true, uom: true },
+    include: { category: true, uom: true, principal: true },
     createSchema: z.object({
       sku: z.string().min(1),
       name: z.string().min(1),
       categoryId: z.string().optional(),
+      principalId: z.string().nullable().optional(),
+      brand: z.string().nullable().optional(),
       uomId: z.string().min(1),
       costPrice: dec.optional(),
       salePrice: dec.optional(),
@@ -133,6 +135,8 @@ router.use(
     updateSchema: z.object({
       name: z.string().min(1).optional(),
       categoryId: z.string().nullish(),
+      principalId: z.string().nullable().optional(),
+      brand: z.string().nullable().optional(),
       uomId: z.string().optional(),
       costPrice: dec.optional(),
       salePrice: dec.optional(),
@@ -189,6 +193,61 @@ router.get(
   }),
 );
 
+// ── Prinsipal (pemilik merek/produsen yang produknya didistribusikan DBM) ──
+router.get(
+  "/principals",
+  asyncHandler(async (_req, res) => {
+    const rows = await prisma.vendor.findMany({ where: { isPrincipal: true, isActive: true }, orderBy: { name: "asc" } });
+    ok(res, rows);
+  }),
+);
+
+// ── Impor produk massal (katalog prinsipal) — upsert by SKU ──
+const importSchema = z.object({
+  principalId: z.string().optional(),
+  items: z.array(z.object({
+    sku: z.string().min(1),
+    name: z.string().min(1),
+    brand: z.string().optional(),
+    uomCode: z.string().optional(), // kode satuan dasar (mis. PCS); fallback ke satuan pertama
+    costPrice: z.coerce.number().nonnegative().optional(),
+    salePrice: z.coerce.number().nonnegative().optional(),
+    minStock: z.coerce.number().nonnegative().optional(),
+  })).min(1),
+});
+router.post(
+  "/products/import",
+  asyncHandler(async (req, res) => {
+    const input = importSchema.parse(req.body);
+    const uoms = await prisma.uom.findMany();
+    const defaultUom = uoms[0];
+    if (!defaultUom) throw ApiError.badRequest("Master Satuan (UoM) kosong — buat satuan dasar dulu");
+
+    let created = 0;
+    let updated = 0;
+    for (const it of input.items) {
+      const uom = uoms.find((u) => u.code.toLowerCase() === (it.uomCode ?? "").toLowerCase()) ?? defaultUom;
+      const data = {
+        name: it.name,
+        brand: it.brand ?? null,
+        principalId: input.principalId ?? null,
+        costPrice: it.costPrice ?? 0,
+        salePrice: it.salePrice ?? 0,
+        minStock: it.minStock ?? 0,
+      };
+      const existing = await prisma.product.findUnique({ where: { sku: it.sku } });
+      if (existing) {
+        await prisma.product.update({ where: { sku: it.sku }, data });
+        updated++;
+      } else {
+        await prisma.product.create({ data: { sku: it.sku, uomId: uom.id, ...data } });
+        created++;
+      }
+    }
+    ok(res, { created, updated, total: input.items.length });
+  }),
+);
+
 // ── Vendors ──
 router.use(
   "/vendors",
@@ -204,6 +263,7 @@ router.use(
       address: z.string().optional(),
       npwp: z.string().optional(),
       isTransporter: z.boolean().optional(),
+      isPrincipal: z.boolean().optional(),
       ...regionFields,
     }),
     updateSchema: z.object({
@@ -214,6 +274,7 @@ router.use(
       npwp: z.string().optional(),
       isActive: z.boolean().optional(),
       isTransporter: z.boolean().optional(),
+      isPrincipal: z.boolean().optional(),
       ...regionFields,
     }),
   }),
