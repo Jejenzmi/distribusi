@@ -1,6 +1,7 @@
 import 'package:flutter/material.dart';
 import '../api.dart';
 import '../util.dart';
+import 'scan_product_screen.dart';
 
 class DashboardScreen extends StatefulWidget {
   const DashboardScreen({super.key});
@@ -48,6 +49,27 @@ class _DashboardScreenState extends State<DashboardScreen> {
                   style: TextStyle(fontSize: 22, fontWeight: FontWeight.bold)),
               const Text('Ringkasan operasional & keuangan',
                   style: TextStyle(color: Colors.grey)),
+              const SizedBox(height: 16),
+              InkWell(
+                onTap: () => Navigator.of(context).push(MaterialPageRoute(builder: (_) => const ScanProductScreen())),
+                borderRadius: BorderRadius.circular(14),
+                child: Container(
+                  padding: const EdgeInsets.all(16),
+                  decoration: BoxDecoration(
+                    borderRadius: BorderRadius.circular(14),
+                    gradient: LinearGradient(colors: [brand, const Color(0xFF1D4ED8)]),
+                  ),
+                  child: const Row(children: [
+                    Icon(Icons.qr_code_scanner, color: Colors.white, size: 32),
+                    SizedBox(width: 14),
+                    Expanded(child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
+                      Text('Scan Produk', style: TextStyle(color: Colors.white, fontSize: 17, fontWeight: FontWeight.bold)),
+                      Text('Tembak barcode/QR dgn scanner Zebra', style: TextStyle(color: Colors.white70, fontSize: 12)),
+                    ])),
+                    Icon(Icons.chevron_right, color: Colors.white),
+                  ]),
+                ),
+              ),
               const SizedBox(height: 16),
               GridView.count(
                 crossAxisCount: 2,
