@@ -8,3 +8,4 @@ build/
 backend/prisma/dev.db
 .vite/
 coverage/
+deploy/.env

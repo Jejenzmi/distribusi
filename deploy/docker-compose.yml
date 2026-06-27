@@ -1,0 +1,65 @@
+name: erp
+
+services:
+  db:
+    image: postgres:16-alpine
+    environment:
+      POSTGRES_DB: erp
+      POSTGRES_USER: erp
+      POSTGRES_PASSWORD: ${DB_PASSWORD}
+    volumes:
+      - erp_pgdata:/var/lib/postgresql/data
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -U erp"]
+      interval: 5s
+      timeout: 3s
+      retries: 10
+    restart: unless-stopped
+
+  redis:
+    image: redis:7-alpine
+    restart: unless-stopped
+
+  minio:
+    image: minio/minio
+    command: server /data --console-address ":9001"
+    environment:
+      MINIO_ROOT_USER: ${MINIO_USER}
+      MINIO_ROOT_PASSWORD: ${MINIO_PASSWORD}
+    volumes:
+      - erp_minio:/data
+    ports:
+      - "127.0.0.1:9100:9000"   # API (host-local, untuk dipakai backend nanti)
+      - "127.0.0.1:9101:9001"   # Console
+    restart: unless-stopped
+
+  backend:
+    build: ../backend
+    environment:
+      DATABASE_URL: postgresql://erp:${DB_PASSWORD}@db:5432/erp?schema=public
+      NODE_ENV: production
+      PORT: "5001"
+      JWT_ACCESS_SECRET: ${JWT_ACCESS_SECRET}
+      JWT_REFRESH_SECRET: ${JWT_REFRESH_SECRET}
+      JWT_PORTAL_SECRET: ${JWT_PORTAL_SECRET}
+      CORS_ORIGIN: https://erp.zefin.id
+      REDIS_URL: redis://redis:6379
+      MINIO_ENDPOINT: minio:9000
+      MINIO_ACCESS_KEY: ${MINIO_USER}
+      MINIO_SECRET_KEY: ${MINIO_PASSWORD}
+    depends_on:
+      db:
+        condition: service_healthy
+    restart: unless-stopped
+
+  web:
+    build: ../frontend
+    ports:
+      - "127.0.0.1:8091:80"   # di-proxy oleh nginx host → erp.zefin.id
+    depends_on:
+      - backend
+    restart: unless-stopped
+
+volumes:
+  erp_pgdata:
+  erp_minio:
