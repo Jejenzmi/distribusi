@@ -1,5 +1,6 @@
 import 'package:flutter/material.dart';
 import '../api.dart';
+import '../auth.dart';
 import '../util.dart';
 
 const _period = '2026-06';
@@ -170,13 +171,20 @@ class _CheckInSheetState extends State<_CheckInSheet> {
     'SURVEY': 'Survei',
   };
 
+  bool get _isSalesman => auth.user?['role'] == 'salesman';
+
   @override
   void initState() {
     super.initState();
-    Api.get('/sfa/salesmen').then((d) => setState(() {
-          _salesmen = d as List;
-          if (_salesmen.isNotEmpty) _salesmanId = _salesmen.first['id'];
-        }));
+    if (_isSalesman) {
+      // Salesman hanya bisa check-in atas namanya sendiri.
+      _salesmanId = auth.user?['salesmanId'] as String?;
+    } else {
+      Api.get('/sfa/salesmen').then((d) => setState(() {
+            _salesmen = d as List;
+            if (_salesmen.isNotEmpty) _salesmanId = _salesmen.first['id'];
+          }));
+    }
   }
 
   Future<void> _save() async {
@@ -212,15 +220,26 @@ class _CheckInSheetState extends State<_CheckInSheet> {
           const Text('Check-in Kunjungan',
               style: TextStyle(fontSize: 18, fontWeight: FontWeight.bold)),
           const SizedBox(height: 16),
-          DropdownButtonFormField<String>(
-            value: _salesmanId,
-            decoration: const InputDecoration(labelText: 'Salesman', border: OutlineInputBorder()),
-            items: [
-              for (final s in _salesmen)
-                DropdownMenuItem(value: s['id'] as String, child: Text('${s['code']} — ${s['name']}')),
-            ],
-            onChanged: (v) => setState(() => _salesmanId = v),
-          ),
+          if (_isSalesman)
+            Container(
+              width: double.infinity,
+              padding: const EdgeInsets.all(12),
+              decoration: BoxDecoration(
+                  color: brand.withOpacity(0.08),
+                  borderRadius: BorderRadius.circular(8)),
+              child: Text('Atas nama: ${auth.user?['fullName'] ?? '-'}',
+                  style: const TextStyle(fontWeight: FontWeight.w600)),
+            )
+          else
+            DropdownButtonFormField<String>(
+              value: _salesmanId,
+              decoration: const InputDecoration(labelText: 'Salesman', border: OutlineInputBorder()),
+              items: [
+                for (final s in _salesmen)
+                  DropdownMenuItem(value: s['id'] as String, child: Text('${s['code']} — ${s['name']}')),
+              ],
+              onChanged: (v) => setState(() => _salesmanId = v),
+            ),
           const SizedBox(height: 12),
           TextField(
             controller: _customer,

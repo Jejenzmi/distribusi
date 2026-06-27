@@ -21,7 +21,7 @@ async function buildPayload(userId: string) {
   });
   if (!user || !user.isActive) throw ApiError.unauthorized("User inactive");
   const permissions = user.role.permissions.map((rp) => rp.permission.code);
-  return { user, payload: { sub: user.id, username: user.username, role: user.role.name, permissions } };
+  return { user, payload: { sub: user.id, username: user.username, role: user.role.name, permissions, salesmanId: user.salesmanId } };
 }
 
 router.post(
@@ -38,7 +38,7 @@ router.post(
     ok(res, {
       accessToken: signAccess(payload),
       refreshToken: signRefresh(user.id),
-      user: { id: user.id, username: user.username, fullName: user.fullName, role: payload.role, permissions: payload.permissions },
+      user: { id: user.id, username: user.username, fullName: user.fullName, role: payload.role, permissions: payload.permissions, salesmanId: user.salesmanId },
     });
   }),
 );
@@ -70,6 +70,7 @@ router.get(
       email: user.email,
       role: payload.role,
       permissions: payload.permissions,
+      salesmanId: user.salesmanId,
     });
   }),
 );

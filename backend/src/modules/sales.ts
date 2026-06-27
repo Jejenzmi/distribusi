@@ -30,8 +30,9 @@ router.get(
   "/orders",
   asyncHandler(async (req, res) => {
     const status = req.query.status as string | undefined;
+    const ownSalesman = req.user?.role === "salesman" ? (req.user.salesmanId ?? "__none__") : undefined;
     const rows = await prisma.salesOrder.findMany({
-      where: { status: (status as any) || undefined },
+      where: { status: (status as any) || undefined, salesmanId: ownSalesman },
       include: { customer: true, items: true, invoice: true },
       orderBy: { createdAt: "desc" },
       take: 100,

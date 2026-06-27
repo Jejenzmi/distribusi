@@ -51,8 +51,15 @@ async function main() {
     create: { name: "staff", description: "Operasional" },
     update: {},
   });
+  const salesmanRole = await prisma.role.upsert({
+    where: { name: "salesman" },
+    create: { name: "salesman", description: "Sales lapangan (akses terbatas: SFA & penjualan sendiri)" },
+    update: {},
+  });
   // staff gets read + sales/purchasing/inventory write
   const staffCodes = new Set(["master.read", "inventory.read", "inventory.write", "sales.read", "sales.write", "purchasing.read", "purchasing.write", "finance.read", "reports.read"]);
+  // salesman: hanya penjualan + lihat master produk
+  const salesmanCodes = new Set(["master.read", "sales.read", "sales.write"]);
   for (const p of allPerms) {
     await prisma.rolePermission.upsert({
       where: { roleId_permissionId: { roleId: adminRole.id, permissionId: p.id } },
@@ -63,6 +70,13 @@ async function main() {
       await prisma.rolePermission.upsert({
         where: { roleId_permissionId: { roleId: staffRole.id, permissionId: p.id } },
         create: { roleId: staffRole.id, permissionId: p.id },
+        update: {},
+      });
+    }
+    if (salesmanCodes.has(p.code)) {
+      await prisma.rolePermission.upsert({
+        where: { roleId_permissionId: { roleId: salesmanRole.id, permissionId: p.id } },
+        create: { roleId: salesmanRole.id, permissionId: p.id },
         update: {},
       });
     }
@@ -187,6 +201,15 @@ async function main() {
       update: {},
     });
   }
+  // Akun login per-salesman (role salesman, ter-link ke entity Salesman)
+  const salesmanPass = await bcrypt.hash("salesman123", 10);
+  for (const [uname, sm, full] of [["andi", sm1, "Andi Wijaya"], ["siti", sm2, "Siti Nurhaliza"]] as const) {
+    await prisma.user.upsert({
+      where: { username: uname },
+      create: { username: uname, fullName: full, passwordHash: salesmanPass, roleId: salesmanRole.id, branchId: branch.id, salesmanId: sm.id },
+      update: { roleId: salesmanRole.id, salesmanId: sm.id },
+    });
+  }
 
   // Sample legal documents (EWS — variasi masa berlaku)
   if ((await prisma.legalDocument.count()) === 0) {
@@ -220,7 +243,9 @@ async function main() {
     });
   }
 
-  console.log("Seed selesai. Login: admin/admin123 atau staff/staff123 | Portal: apotek/portal123 (pelanggan), mitra/portal123 (vendor)");
+  console.log("Seed selesai.");
+  console.log("  Admin: admin/admin123 · Staff: staff/staff123 · Salesman: andi/salesman123, siti/salesman123");
+  console.log("  Portal Mitra: apotek/portal123 (pelanggan), mitra/portal123 (vendor)");
 }
 
 main()

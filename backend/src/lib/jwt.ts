@@ -6,6 +6,7 @@ export interface TokenPayload {
   username: string;
   role: string;
   permissions: string[];
+  salesmanId?: string | null;
 }
 
 export function signAccess(payload: TokenPayload): string {

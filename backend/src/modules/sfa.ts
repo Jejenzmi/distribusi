@@ -11,6 +11,11 @@ function periodRange(period: string) {
   return { gte: new Date(y, m - 1, 1), lt: new Date(y, m, 1) };
 }
 
+/** Returns the caller's own salesmanId if they are a salesman-role user, else null. */
+function ownSalesman(req: any): string | null {
+  return req.user?.role === "salesman" ? (req.user.salesmanId ?? "__none__") : null;
+}
+
 // ───────── Salesman ─────────
 router.get(
   "/salesmen",
@@ -66,7 +71,8 @@ router.post(
 router.get(
   "/visits",
   asyncHandler(async (req, res) => {
-    const salesmanId = req.query.salesmanId as string | undefined;
+    const own = ownSalesman(req);
+    const salesmanId = own ?? (req.query.salesmanId as string | undefined);
     const rows = await prisma.salesVisit.findMany({
       where: { salesmanId: salesmanId || undefined },
       include: { salesman: { select: { name: true, code: true } } },
@@ -91,6 +97,8 @@ router.post(
   "/visits",
   asyncHandler(async (req, res) => {
     const data = visitSchema.parse(req.body);
+    const own = ownSalesman(req);
+    if (own) data.salesmanId = own; // salesman hanya bisa check-in atas namanya sendiri
     const row = await prisma.salesVisit.create({ data });
     await audit({ userId: req.user?.sub, action: "CHECKIN", entity: "SalesVisit", entityId: row.id, ip: req.ip });
     res.status(201);
@@ -104,8 +112,9 @@ router.get(
   asyncHandler(async (req, res) => {
     const period = z.string().regex(/^\d{4}-\d{2}$/).parse(req.query.period ?? "");
     const range = periodRange(period);
+    const own = ownSalesman(req);
     const salesmen = await prisma.salesman.findMany({
-      where: { isActive: true },
+      where: { isActive: true, id: own ? own : undefined },
       include: { targets: { where: { period } } },
       orderBy: { code: "asc" },
     });

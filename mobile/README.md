@@ -9,6 +9,16 @@ Aplikasi mobile untuk tim lapangan, mengonsumsi API backend ERP Distribusi (`:50
 - **Penjualan** — daftar Sales Order
 - **Profil** — info user, hak akses, logout
 
+## Pengguna & Role (menu menyesuaikan otomatis)
+| Login | Role | Yang dilihat di mobile |
+|-------|------|------------------------|
+| `admin` / admin123 | admin | Semua: Dashboard, SFA (semua salesman), Penjualan (semua), Profil |
+| `staff` / staff123 | staff | Sama seperti admin (operasional) |
+| `andi` / salesman123 | **salesman** | **Tanpa Dashboard.** SFA & Penjualan **hanya data miliknya**; check-in terkunci atas namanya |
+| `siti` / salesman123 | salesman | idem (data Siti) |
+
+> Pelanggan/supplier **bukan** pakai app ini — mereka pakai Portal Mitra terpisah di web (`/portal`).
+
 ## Menjalankan
 
 Pastikan backend jalan (`cd ../backend && npm run dev`), lalu:
