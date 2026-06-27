@@ -151,6 +151,7 @@ model ProductCategory {
 model Product {
   id          String           @id @default(cuid())
   sku         String           @unique
+  barcode     String?          @unique // EAN/UPC — untuk barcode scanner (USB/kamera)
   name        String
   categoryId  String?
   category    ProductCategory? @relation(fields: [categoryId], references: [id])

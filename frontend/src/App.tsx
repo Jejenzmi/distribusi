@@ -6,6 +6,7 @@ import Dashboard from "./pages/Dashboard";
 import Products from "./pages/Products";
 import Customers from "./pages/Customers";
 import Vendors from "./pages/Vendors";
+import Principals from "./pages/Principals";
 import Warehouses from "./pages/Warehouses";
 import Inventory from "./pages/Inventory";
 import Sales from "./pages/Sales";
@@ -54,6 +55,7 @@ export default function App() {
         <Route path="/products" element={<Products />} />
         <Route path="/customers" element={<Customers />} />
         <Route path="/vendors" element={<Vendors />} />
+        <Route path="/principals" element={<Principals />} />
         <Route path="/warehouses" element={<Warehouses />} />
         <Route path="/uom-setup" element={<UomSetup />} />
         <Route path="/uoms" element={<Uoms />} />

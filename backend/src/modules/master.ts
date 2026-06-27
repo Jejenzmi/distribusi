@@ -119,10 +119,11 @@ router.use(
   crudRouter({
     model: "product",
     entity: "Product",
-    searchFields: ["sku", "name"],
+    searchFields: ["sku", "name", "barcode"],
     include: { category: true, uom: true, principal: true },
     createSchema: z.object({
       sku: z.string().min(1),
+      barcode: z.string().nullable().optional(),
       name: z.string().min(1),
       categoryId: z.string().optional(),
       principalId: z.string().nullable().optional(),
@@ -134,6 +135,7 @@ router.use(
     }),
     updateSchema: z.object({
       name: z.string().min(1).optional(),
+      barcode: z.string().nullable().optional(),
       categoryId: z.string().nullish(),
       principalId: z.string().nullable().optional(),
       brand: z.string().nullable().optional(),
@@ -197,8 +199,26 @@ router.get(
 router.get(
   "/principals",
   asyncHandler(async (_req, res) => {
-    const rows = await prisma.vendor.findMany({ where: { isPrincipal: true, isActive: true }, orderBy: { name: "asc" } });
-    ok(res, rows);
+    const rows = await prisma.vendor.findMany({
+      where: { isPrincipal: true, isActive: true },
+      orderBy: { name: "asc" },
+      include: { _count: { select: { principalProducts: true } } },
+    });
+    ok(res, rows.map((v) => ({ ...v, productCount: v._count.principalProducts })));
+  }),
+);
+
+// ── Cari produk by barcode (untuk barcode scanner) ──
+router.get(
+  "/products/by-barcode/:code",
+  asyncHandler(async (req, res) => {
+    const code = req.params.code.trim();
+    const p = await prisma.product.findFirst({
+      where: { OR: [{ barcode: code }, { sku: code }] },
+      include: { category: true, uom: true, principal: true, stock: { include: { warehouse: true } } },
+    });
+    if (!p) throw ApiError.notFound("Produk dengan barcode/SKU itu tidak ditemukan");
+    ok(res, p);
   }),
 );
 
@@ -207,6 +227,7 @@ const importSchema = z.object({
   principalId: z.string().optional(),
   items: z.array(z.object({
     sku: z.string().min(1),
+    barcode: z.string().optional(),
     name: z.string().min(1),
     brand: z.string().optional(),
     uomCode: z.string().optional(), // kode satuan dasar (mis. PCS); fallback ke satuan pertama
@@ -229,6 +250,7 @@ router.post(
       const uom = uoms.find((u) => u.code.toLowerCase() === (it.uomCode ?? "").toLowerCase()) ?? defaultUom;
       const data = {
         name: it.name,
+        barcode: it.barcode || null,
         brand: it.brand ?? null,
         principalId: input.principalId ?? null,
         costPrice: it.costPrice ?? 0,

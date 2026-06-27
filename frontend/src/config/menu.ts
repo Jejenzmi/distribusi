@@ -26,6 +26,7 @@ export const MENU: NavGroup[] = [
       { to: "/products", label: "Produk", icon: "📦", color: "#d97706", perm: "master.read" },
       { to: "/customers", label: "Pelanggan", icon: "🧑‍💼", color: "#7c3aed", perm: "master.read" },
       { to: "/vendors", label: "Vendor", icon: "🏭", color: "#e11d48", perm: "master.read" },
+      { to: "/principals", label: "Prinsipal", short: "Prinsipal", icon: "🏷️", color: "#2563eb", perm: "master.read" },
       { to: "/warehouses", label: "Gudang", icon: "🏬", color: "#0d9488", perm: "master.read" },
       { to: "/categories", label: "Kategori", icon: "🏷️", color: "#ea580c", perm: "master.read" },
       { to: "/uoms", label: "Satuan (UoM)", short: "Satuan", icon: "📏", color: "#0891b2", perm: "master.read" },

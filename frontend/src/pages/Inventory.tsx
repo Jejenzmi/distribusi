@@ -30,6 +30,8 @@ export default function Inventory() {
   const [qty, setQty] = useState("");
   const [note, setNote] = useState("");
   const [error, setError] = useState("");
+  const [scanCode, setScanCode] = useState("");
+  const [scanErr, setScanErr] = useState("");
 
   const card = useQuery({
     queryKey: ["stock-card", cardFor?.product.id, cardFor?.warehouse.id],
@@ -72,9 +74,39 @@ export default function Inventory() {
     onError: (e) => setError(apiError(e)),
   });
 
+  async function scan(code: string) {
+    const c = code.trim();
+    if (!c) return;
+    setScanErr("");
+    try {
+      const p = await unwrap<any>(api.get(`/master/products/by-barcode/${encodeURIComponent(c)}`));
+      const wh = p.stock?.find((s: any) => Number(s.qty) > 0) ?? p.stock?.[0];
+      if (wh) {
+        setCardFor({ id: wh.id, qty: wh.qty, low: false, product: { id: p.id, sku: p.sku, name: p.name, minStock: p.minStock, uom: p.uom }, warehouse: { id: wh.warehouseId, name: wh.warehouse?.name } } as any);
+      } else {
+        setScanErr(`${p.name} (${p.sku}) ditemukan, tapi belum ada stok di gudang manapun.`);
+      }
+      setScanCode("");
+    } catch (e) {
+      setScanErr(apiError(e));
+    }
+  }
+
   return (
     <div>
-      <PageHeader title="Inventori" subtitle="Saldo stok & kartu mutasi" />
+      <PageHeader title="Inventori" subtitle="Saldo stok · kartu mutasi · scan barcode" />
+
+      <Card className="p-3 mb-4 flex items-center gap-3">
+        <span className="text-2xl pl-1">📷</span>
+        <input
+          autoFocus value={scanCode} onChange={(e) => setScanCode(e.target.value)}
+          onKeyDown={(e) => { if (e.key === "Enter") scan(scanCode); }}
+          placeholder="Scan / ketik barcode atau SKU produk lalu Enter…"
+          className="flex-1 px-3.5 py-2.5 rounded-xl border-2 border-slate-200 text-sm focus:outline-none focus:ring-4 focus:ring-teal-500/10 focus:border-teal-500"
+        />
+        <Button onClick={() => scan(scanCode)}>Cari</Button>
+      </Card>
+      {scanErr && <div className="mb-4 text-sm bg-amber-50 border border-amber-200 text-amber-800 rounded-xl px-4 py-2">{scanErr}</div>}
 
       <div className="flex gap-2 mb-4">
         <Button variant={tab === "stock" ? "primary" : "secondary"} onClick={() => setTab("stock")}>Saldo Stok</Button>
