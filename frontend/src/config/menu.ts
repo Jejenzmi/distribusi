@@ -51,6 +51,7 @@ export const MENU: NavGroup[] = [
       { to: "/finance/journals", label: "Jurnal & Buku Besar", icon: "📒", perm: "finance.read" },
       { to: "/finance/receivables", label: "Piutang & Hutang", icon: "💰", perm: "finance.read" },
       { to: "/finance/periods", label: "Buka / Tutup Buku", icon: "📕", perm: "finance.read" },
+      { to: "/bi", label: "Laporan & BI", icon: "📈", perm: "reports.read" },
       { to: "/assets", label: "Manajemen Aset", icon: "🏢", perm: "finance.read" },
       { to: "/legal", label: "Legal & Kemitraan", icon: "📜", perm: "finance.read" },
       { to: "/tax", label: "Pajak (e-Faktur)", icon: "🧮", perm: "finance.read" },

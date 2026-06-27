@@ -28,6 +28,7 @@ import UomSetup from "./pages/UomSetup";
 import Uoms from "./pages/Uoms";
 import Categories from "./pages/Categories";
 import Periods from "./pages/finance/Periods";
+import BI from "./pages/BI";
 import Audit from "./pages/Audit";
 
 function Protected({ children }: { children: React.ReactNode }) {
@@ -69,6 +70,7 @@ export default function App() {
         <Route path="/finance/journals" element={<Journals />} />
         <Route path="/finance/receivables" element={<Receivables />} />
         <Route path="/finance/periods" element={<Periods />} />
+        <Route path="/bi" element={<BI />} />
         <Route path="/assets" element={<Assets />} />
         <Route path="/tax" element={<Tax />} />
         <Route path="/risk" element={<Risk />} />
