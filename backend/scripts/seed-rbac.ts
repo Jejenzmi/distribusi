@@ -25,10 +25,12 @@ async function main() {
   const manager = await role("manager", "Manajer/Atasan (persetujuan koreksi & PR)");
   const staff = await role("staff", "Operasional");
   const salesman = await role("salesman", "Sales lapangan");
+  const driver = await role("driver", "Driver/Sopir pengiriman (logistik lapangan)");
 
   const staffCodes = new Set(["master.read", "inventory.read", "inventory.write", "sales.read", "sales.write", "purchasing.read", "purchasing.write", "finance.read", "reports.read"]);
   const managerCodes = new Set([...staffCodes, "master.write", "finance.write", "finance.correction.approve", "purchasing.requisition.approve"]);
   const salesmanCodes = new Set(["master.read", "sales.read", "sales.write"]);
+  const driverCodes = new Set(["master.read", "sales.read"]); // lihat order/surat jalan; aksi logistik tak ber-perm khusus
   const grant = async (roleId: string, codes: Set<string> | "all") => {
     for (const p of allPerms) {
       if (codes !== "all" && !codes.has(p.code)) continue;
@@ -39,6 +41,7 @@ async function main() {
   await grant(manager.id, managerCodes);
   await grant(staff.id, staffCodes);
   await grant(salesman.id, salesmanCodes);
+  await grant(driver.id, driverCodes);
 
   const branch = await prisma.branch.findFirst();
   await prisma.user.upsert({
@@ -46,7 +49,12 @@ async function main() {
     create: { username: "manager", fullName: "Manajer Operasional", email: "manager@erp.local", passwordHash: await bcrypt.hash("manager123", 10), roleId: manager.id, branchId: branch?.id },
     update: { roleId: manager.id },
   });
-  console.log("RBAC OK → roles: admin, manager, staff, salesman. User manager/manager123 siap.");
+  await prisma.user.upsert({
+    where: { username: "driver" },
+    create: { username: "driver", fullName: "Driver Pengiriman", email: "driver@erp.local", position: "Sopir", passwordHash: await bcrypt.hash("driver123", 10), roleId: driver.id, branchId: branch?.id },
+    update: { roleId: driver.id },
+  });
+  console.log("RBAC OK → roles: admin, manager, staff, salesman, driver. User manager/manager123 & driver/driver123 siap.");
   await prisma.$disconnect();
 }
 main();

@@ -1,6 +1,7 @@
 import 'package:flutter/material.dart';
 import '../api.dart';
 import '../util.dart';
+import 'take_order_screen.dart';
 
 class OrdersScreen extends StatefulWidget {
   const OrdersScreen({super.key});
@@ -24,7 +25,14 @@ class _OrdersScreenState extends State<OrdersScreen> {
 
   @override
   Widget build(BuildContext context) {
-    return RefreshIndicator(
+    return Scaffold(
+      backgroundColor: Colors.transparent,
+      floatingActionButton: FloatingActionButton.extended(
+        onPressed: () => Navigator.of(context).push(MaterialPageRoute(builder: (_) => const TakeOrderScreen())).then((v) { if (v == true) _refresh(); }),
+        icon: const Icon(Icons.add_shopping_cart),
+        label: const Text('Buat Order'),
+      ),
+      body: RefreshIndicator(
       onRefresh: _refresh,
       child: FutureBuilder(
         future: _future,
@@ -73,6 +81,7 @@ class _OrdersScreenState extends State<OrdersScreen> {
             ],
           );
         },
+      ),
       ),
     );
   }

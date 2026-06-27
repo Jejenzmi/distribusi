@@ -6,6 +6,7 @@ import 'sfa_screen.dart';
 import 'orders_screen.dart';
 import 'tracking_screen.dart';
 import 'profile_screen.dart';
+import 'deliveries_screen.dart';
 
 class _Tab {
   final Widget screen;
@@ -24,17 +25,32 @@ class HomeScreen extends StatefulWidget {
 class _HomeScreenState extends State<HomeScreen> {
   int _index = 0;
 
-  /// Tabs depend on role. Salesman has no finance dashboard access.
+  /// Menu mengikuti PERAN (role):
+  /// - salesman : SFA (kunjungan) + Penjualan (taking order) + Profil
+  /// - driver   : Pengiriman (surat jalan, POD) + Lacak + Profil
+  /// - admin/manager/staff : Dashboard + Penjualan + Lacak + Profil
   List<_Tab> get _tabs {
-    final isSalesman = auth.user?['role'] == 'salesman';
-    return [
-      if (!isSalesman)
-        const _Tab(DashboardScreen(), Icons.dashboard_outlined, Icons.dashboard, 'Dashboard'),
-      const _Tab(SfaScreen(), Icons.assignment_ind_outlined, Icons.assignment_ind, 'SFA'),
-      const _Tab(OrdersScreen(), Icons.shopping_cart_outlined, Icons.shopping_cart, 'Penjualan'),
-      if (!isSalesman)
-        const _Tab(TrackingScreen(), Icons.map_outlined, Icons.map, 'Lacak'),
-      const _Tab(ProfileScreen(), Icons.person_outline, Icons.person, 'Profil'),
+    final role = auth.user?['role'];
+    if (role == 'salesman') {
+      return const [
+        _Tab(SfaScreen(), Icons.assignment_ind_outlined, Icons.assignment_ind, 'SFA'),
+        _Tab(OrdersScreen(), Icons.shopping_cart_outlined, Icons.shopping_cart, 'Penjualan'),
+        _Tab(ProfileScreen(), Icons.person_outline, Icons.person, 'Profil'),
+      ];
+    }
+    if (role == 'driver') {
+      return const [
+        _Tab(DeliveriesScreen(), Icons.local_shipping_outlined, Icons.local_shipping, 'Pengiriman'),
+        _Tab(TrackingScreen(), Icons.map_outlined, Icons.map, 'Lacak'),
+        _Tab(ProfileScreen(), Icons.person_outline, Icons.person, 'Profil'),
+      ];
+    }
+    // admin / manager / staff
+    return const [
+      _Tab(DashboardScreen(), Icons.dashboard_outlined, Icons.dashboard, 'Dashboard'),
+      _Tab(OrdersScreen(), Icons.shopping_cart_outlined, Icons.shopping_cart, 'Penjualan'),
+      _Tab(TrackingScreen(), Icons.map_outlined, Icons.map, 'Lacak'),
+      _Tab(ProfileScreen(), Icons.person_outline, Icons.person, 'Profil'),
     ];
   }
 
