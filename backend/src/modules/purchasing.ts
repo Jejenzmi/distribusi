@@ -7,10 +7,10 @@ import { moveStock } from "../services/inventory.js";
 import { postJournal, ACC } from "../services/accounting.js";
 import { factorToBase } from "../lib/uom.js";
 import { notify } from "../services/notify.js";
+import { getPpnRate } from "../lib/settings.js";
 import { audit } from "../lib/audit.js";
 
 const router = Router();
-const VAT_RATE = 0.11;
 
 const itemSchema = z.object({
   productId: z.string().min(1),
@@ -62,7 +62,7 @@ router.post(
       lines.push({ productId: i.productId, qty: qtyBase, price: i.price, subtotal: qtyBase * i.price });
     }
     const subtotal = lines.reduce((s, i) => s + i.subtotal, 0);
-    const taxAmount = input.withTax ? subtotal * VAT_RATE : 0;
+    const taxAmount = input.withTax ? subtotal * (await getPpnRate()) : 0;
 
     const order = await prisma.$transaction(async (tx) => {
       const number = await nextDocNumber(tx, "PO-2026", "PO");

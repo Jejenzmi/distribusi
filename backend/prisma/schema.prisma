@@ -768,6 +768,19 @@ model CompanyProfile {
   address String?
 }
 
+// ───────────────────────── Pengaturan Aplikasi (singleton) ─────────────────────────
+model AppSetting {
+  id          String   @id @default("singleton")
+  companyName String   @default("PT Distriversa Buanamas")
+  npwp        String   @default("")
+  address     String   @default("")
+  phone       String   @default("")
+  email       String   @default("")
+  ppnRate     Decimal  @default(0.11) @db.Decimal(5, 4) // tarif PPN, mis. 0.11 = 11%
+  sopText     String   @default("") @db.Text // SOP & kebijakan operasional
+  updatedAt   DateTime @updatedAt @default(now())
+}
+
 // ───────────────────────── Notifikasi (realtime) ─────────────────────────
 model Notification {
   id        String   @id @default(cuid())

@@ -2,6 +2,7 @@ import { Router } from "express";
 import { authenticate } from "./middleware/auth.js";
 import authModule from "./modules/auth.js";
 import notificationsModule from "./modules/notifications.js";
+import settingsModule from "./modules/settings.js";
 import masterModule from "./modules/master.js";
 import inventoryModule from "./modules/inventory.js";
 import salesModule from "./modules/sales.js";
@@ -52,5 +53,6 @@ api.use("/wms", wmsModule);
 api.use("/finance", financeModule);
 api.use("/reports", reportsModule);
 api.use("/admin", adminModule);
+api.use("/settings", settingsModule);
 
 export default api;

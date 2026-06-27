@@ -63,7 +63,10 @@ export const MENU: NavGroup[] = [
   },
   {
     section: "Sistem",
-    items: [{ to: "/audit", label: "Audit Log", short: "Audit", icon: "🔒", color: "#64748b", perm: "admin.audit.read" }],
+    items: [
+      { to: "/settings", label: "Pengaturan", short: "Setelan", icon: "⚙️", color: "#0f766e", perm: "admin.settings.write" },
+      { to: "/audit", label: "Audit Log", short: "Audit", icon: "🔒", color: "#64748b", perm: "admin.audit.read" },
+    ],
   },
 ];
 

@@ -9,10 +9,10 @@ import { creditCheck } from "../services/risk.js";
 import { awardPoints } from "../services/loyalty.js";
 import { factorToBase } from "../lib/uom.js";
 import { notify } from "../services/notify.js";
+import { getPpnRate } from "../lib/settings.js";
 import { audit } from "../lib/audit.js";
 
 const router = Router();
-const VAT_RATE = 0.11; // PPN 11%
 
 const itemSchema = z.object({
   productId: z.string().min(1),
@@ -71,7 +71,7 @@ router.post(
       lines.push({ productId: i.productId, qty: qtyBase, price: i.price, subtotal: qtyBase * i.price });
     }
     const subtotal = lines.reduce((s, i) => s + i.subtotal, 0);
-    const taxAmount = input.withTax ? subtotal * VAT_RATE : 0;
+    const taxAmount = input.withTax ? subtotal * (await getPpnRate()) : 0;
 
     const order = await prisma.$transaction(async (tx) => {
       const number = await nextDocNumber(tx, "SO-2026", "SO");

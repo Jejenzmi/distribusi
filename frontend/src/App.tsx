@@ -31,6 +31,7 @@ import Periods from "./pages/finance/Periods";
 import BI from "./pages/BI";
 import WMS from "./pages/WMS";
 import Audit from "./pages/Audit";
+import SettingsPage from "./pages/Settings";
 
 function Protected({ children }: { children: React.ReactNode }) {
   const token = useAuth((s) => s.accessToken);
@@ -77,6 +78,7 @@ export default function App() {
         <Route path="/tax" element={<Tax />} />
         <Route path="/risk" element={<Risk />} />
         <Route path="/audit" element={<Audit />} />
+        <Route path="/settings" element={<SettingsPage />} />
       </Route>
       <Route path="*" element={<Navigate to="/" replace />} />
     </Routes>

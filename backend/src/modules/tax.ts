@@ -3,6 +3,7 @@ import { z } from "zod";
 import { prisma } from "../lib/prisma.js";
 import { ok, asyncHandler, ApiError } from "../lib/http.js";
 import { generateNsfp, buildCoretaxXml } from "../services/tax.js";
+import { getSettings } from "../lib/settings.js";
 import { audit } from "../lib/audit.js";
 
 const router = Router();
@@ -151,8 +152,8 @@ router.get(
   "/coretax.xml",
   asyncHandler(async (req, res) => {
     const range = periodRange(req.query.period as string);
-    const company = await prisma.companyProfile.findFirst();
-    if (!company) throw ApiError.badRequest("Profil perusahaan (PKP) belum diatur");
+    const company = await getSettings();
+    if (!company.npwp) throw ApiError.badRequest("NPWP perusahaan belum diatur di menu Pengaturan");
 
     const taxInvoices = await prisma.taxInvoice.findMany({
       where: { direction: "OUTPUT", date: range.gte ? { gte: range.gte, lt: range.lt } : undefined },
@@ -162,7 +163,7 @@ router.get(
     if (taxInvoices.length === 0) throw ApiError.badRequest("Tidak ada faktur keluaran pada periode ini");
 
     const xml = buildCoretaxXml(
-      { npwp: company.npwp.replace(/[.\-]/g, ""), name: company.name },
+      { npwp: company.npwp.replace(/[.\-]/g, ""), name: company.companyName },
       taxInvoices.map((t) => ({
         nsfp: t.nsfp,
         date: t.date,
