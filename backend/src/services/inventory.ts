@@ -17,6 +17,7 @@ export async function moveStock(
     refId?: string;
     note?: string;
     allowNegative?: boolean;
+    value?: number; // nilai/HPP gerakan (signed) untuk kartu stok
   },
 ) {
   const balance = await tx.stockBalance.findUnique({
@@ -41,6 +42,7 @@ export async function moveStock(
       type: params.type,
       qty: params.qty,
       balanceAfter: after,
+      value: params.value,
       refType: params.refType,
       refId: params.refId,
       note: params.note,

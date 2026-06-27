@@ -132,6 +132,8 @@ router.post(
 
       const method = (await getSettings()).inventoryMethod as "FIFO" | "LIFO" | "AVERAGE";
       for (const it of t.items) {
+        // Konsumsi lapisan biaya di gudang asal (barang keluar dari sumber) → nilai HPP.
+        const outCost = await consumeCost(tx, { productId: it.productId, warehouseId: t.fromWarehouseId, qty: Number(it.qty), method, fallbackUnitCost: Number(it.cost) });
         await moveStock(tx, {
           productId: it.productId,
           warehouseId: t.fromWarehouseId,
@@ -140,9 +142,8 @@ router.post(
           refType: "TF",
           refId: t.id,
           note: `Kirim transfer ${t.number}`,
+          value: -outCost,
         });
-        // Konsumsi lapisan biaya di gudang asal (barang keluar dari sumber).
-        await consumeCost(tx, { productId: it.productId, warehouseId: t.fromWarehouseId, qty: Number(it.qty), method, fallbackUnitCost: Number(it.cost) });
       }
       await postJournal(tx, {
         memo: `Pengiriman transfer ${t.number} (barang dalam perjalanan)`,
@@ -184,6 +185,7 @@ router.post(
           refType: "TF",
           refId: t.id,
           note: `Terima transfer ${t.number}`,
+          value: Number(it.qty) * Number(it.cost),
         });
         // Buat lapisan biaya di gudang tujuan senilai harga pokok transfer.
         await addCostLayer(tx, { productId: it.productId, warehouseId: t.toWarehouseId, qty: Number(it.qty), unitCost: Number(it.cost), refType: "TF", refId: t.id });

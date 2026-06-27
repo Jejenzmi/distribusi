@@ -124,6 +124,8 @@ router.post(
 
       let cogs = 0;
       for (const it of ret.items) {
+        const unitCost = Number(it.product.costPrice);
+        const lineVal = Number(it.qty) * unitCost;
         await moveStock(tx, {
           productId: it.productId,
           warehouseId: ret.warehouseId,
@@ -132,11 +134,11 @@ router.post(
           refType: "RMA",
           refId: ret.id,
           note: `Retur ${ret.number}`,
+          value: lineVal,
         });
-        const unitCost = Number(it.product.costPrice);
         // Barang kembali → buat lapisan biaya baru senilai harga pokok berjalan.
         await addCostLayer(tx, { productId: it.productId, warehouseId: ret.warehouseId, qty: Number(it.qty), unitCost, refType: "RMA", refId: ret.id });
-        cogs += Number(it.qty) * unitCost;
+        cogs += lineVal;
       }
 
       const cnNumber = await nextDocNumber(tx, "CN-2026", "CN");

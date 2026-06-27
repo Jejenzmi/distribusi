@@ -105,6 +105,9 @@ router.post(
 
       const method = (await getSettings()).inventoryMethod as "FIFO" | "LIFO" | "AVERAGE";
       for (const it of ret.items) {
+        // Kurangi lapisan biaya (barang keluar ke vendor) → dapatkan nilai HPP utk kartu stok.
+        const prod = await tx.product.findUnique({ where: { id: it.productId } });
+        const outCost = await consumeCost(tx, { productId: it.productId, warehouseId: ret.warehouseId, qty: Number(it.qty), method, fallbackUnitCost: Number(prod?.costPrice ?? it.price) });
         await moveStock(tx, {
           productId: it.productId,
           warehouseId: ret.warehouseId,
@@ -113,10 +116,8 @@ router.post(
           refType: "PRT",
           refId: ret.id,
           note: `Retur ke vendor ${ret.number}`,
+          value: -outCost,
         });
-        // Kurangi lapisan biaya (barang keluar ke vendor) agar valuasi tetap konsisten.
-        const prod = await tx.product.findUnique({ where: { id: it.productId } });
-        await consumeCost(tx, { productId: it.productId, warehouseId: ret.warehouseId, qty: Number(it.qty), method, fallbackUnitCost: Number(prod?.costPrice ?? it.price) });
       }
 
       const dnNumber = await nextDocNumber(tx, "DN-2026", "DN");

@@ -123,6 +123,7 @@ router.post(
           refType: "PO",
           refId: order.id,
           note: `Penerimaan ${order.number}`,
+          value: qty * Number(it.price),
         });
         await tx.product.update({ where: { id: it.productId }, data: { costPrice: avgCost } });
       }

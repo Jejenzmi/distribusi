@@ -129,6 +129,15 @@ router.post(
       const method = (await getSettings()).inventoryMethod as "FIFO" | "LIFO" | "AVERAGE";
       let cogs = 0;
       for (const it of order.items) {
+        // HPP per metode (FIFO/LIFO/AVERAGE) dari lapisan biaya — hitung dulu utk dicatat di kartu stok.
+        const lineCogs = await consumeCost(tx, {
+          productId: it.productId,
+          warehouseId: order.warehouseId,
+          qty: Number(it.qty),
+          method,
+          fallbackUnitCost: Number(it.product.costPrice),
+        });
+        cogs += lineCogs;
         await moveStock(tx, {
           productId: it.productId,
           warehouseId: order.warehouseId,
@@ -137,14 +146,7 @@ router.post(
           refType: "SO",
           refId: order.id,
           note: `Penjualan ${order.number}`,
-        });
-        // HPP dihitung sesuai metode persediaan (FIFO/LIFO/AVERAGE) dari lapisan biaya.
-        cogs += await consumeCost(tx, {
-          productId: it.productId,
-          warehouseId: order.warehouseId,
-          qty: Number(it.qty),
-          method,
-          fallbackUnitCost: Number(it.product.costPrice),
+          value: -lineCogs,
         });
       }
 

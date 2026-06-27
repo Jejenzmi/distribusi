@@ -201,6 +201,7 @@ model StockMovement {
   type        MovementType
   qty         Decimal      @db.Decimal(18, 2) // signed: + masuk, - keluar
   balanceAfter Decimal     @db.Decimal(18, 2)
+  value       Decimal?     @db.Decimal(18, 2) // nilai (HPP) gerakan: + masuk, - keluar (utk kartu stok)
   refType     String?      // SO | PO | ADJUST
   refId       String?
   note        String?
