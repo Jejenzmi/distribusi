@@ -16,6 +16,7 @@ interface Shipment {
   lastLng?: number;
   podReceiver?: string;
   podNote?: string;
+  podPhotoUrl?: string;
   customer: { name: string };
   salesOrder: { number: string };
   positions?: Position[];
@@ -54,6 +55,7 @@ export default function Logistics() {
   const [podFor, setPodFor] = useState<Shipment | null>(null);
   const [trk, setTrk] = useState({ lat: "", lng: "", note: "" });
   const [pod, setPod] = useState({ podReceiver: "", podNote: "" });
+  const [podFile, setPodFile] = useState<File | null>(null);
 
   const shipments = useQuery({ queryKey: ["shipments"], queryFn: () => unwrap<Shipment[]>(api.get("/logistics/shipments")) });
   const deliverable = useQuery({ queryKey: ["deliverable"], queryFn: () => unwrap<any[]>(api.get("/logistics/deliverable")) });
@@ -77,8 +79,16 @@ export default function Logistics() {
     onError: (e) => alert(apiError(e)),
   });
   const deliver = useMutation({
-    mutationFn: () => unwrap(api.post(`/logistics/shipments/${podFor!.id}/deliver`, pod)),
-    onSuccess: () => { invalidate(); setPodFor(null); setPod({ podReceiver: "", podNote: "" }); },
+    mutationFn: async () => {
+      const id = podFor!.id;
+      await unwrap(api.post(`/logistics/shipments/${id}/deliver`, pod));
+      if (podFile) {
+        const fd = new FormData();
+        fd.append("photo", podFile);
+        await api.post(`/logistics/shipments/${id}/pod-photo`, fd);
+      }
+    },
+    onSuccess: () => { invalidate(); setPodFor(null); setPod({ podReceiver: "", podNote: "" }); setPodFile(null); },
     onError: (e) => alert(apiError(e)),
   });
 
@@ -161,9 +171,14 @@ export default function Logistics() {
           <div className="space-y-3">
             <Field label="Nama Penerima *"><Input value={pod.podReceiver} onChange={(e) => setPod({ ...pod, podReceiver: e.target.value })} /></Field>
             <Field label="Catatan"><Input value={pod.podNote} onChange={(e) => setPod({ ...pod, podNote: e.target.value })} placeholder="cth: diterima lengkap" /></Field>
+            <Field label="Foto Bukti Terima (POD)">
+              <input type="file" accept="image/*" capture="environment" onChange={(e) => setPodFile(e.target.files?.[0] ?? null)}
+                className="block w-full text-sm text-slate-500 file:mr-3 file:py-2 file:px-3 file:rounded-lg file:border-0 file:bg-blue-50 file:text-blue-700 file:text-sm hover:file:bg-blue-100" />
+            </Field>
+            {podFile && <div className="text-xs text-green-600">📷 {podFile.name} siap diunggah ke MinIO</div>}
             <div className="flex justify-end gap-2">
-              <Button variant="secondary" onClick={() => setPodFor(null)}>Batal</Button>
-              <Button disabled={deliver.isPending || !pod.podReceiver} onClick={() => deliver.mutate()}>Konfirmasi Terkirim</Button>
+              <Button variant="secondary" onClick={() => { setPodFor(null); setPodFile(null); }}>Batal</Button>
+              <Button disabled={deliver.isPending || !pod.podReceiver} onClick={() => deliver.mutate()}>{deliver.isPending ? "Mengunggah..." : "Konfirmasi Terkirim"}</Button>
             </div>
           </div>
         </Modal>
@@ -203,6 +218,13 @@ export default function Logistics() {
               </div>
             )}
 
+            {detail.data.podPhotoUrl && (
+              <div>
+                <div className="text-xs font-medium text-slate-600 mb-1">Foto Bukti Terima (POD)</div>
+                <PodPhoto shipmentId={detail.data.id} />
+              </div>
+            )}
+
             {detail.data.status === "DELIVERED" && (
               <div className="bg-green-50 text-green-800 rounded-lg px-3 py-2 text-sm">
                 ✓ Diterima oleh <b>{detail.data.podReceiver}</b>{detail.data.podNote ? ` — ${detail.data.podNote}` : ""}
@@ -217,4 +239,17 @@ export default function Logistics() {
 
 function Info({ label, value }: { label: string; value: string }) {
   return <div><span className="text-slate-400">{label}: </span><span className="text-slate-700 font-medium">{value}</span></div>;
+}
+
+/** Fetches the POD photo through the authenticated backend endpoint (MinIO stays internal). */
+function PodPhoto({ shipmentId }: { shipmentId: string }) {
+  const { data } = useQuery({
+    queryKey: ["pod-photo", shipmentId],
+    queryFn: async () => {
+      const res = await api.get(`/logistics/shipments/${shipmentId}/pod-photo`, { responseType: "blob" });
+      return URL.createObjectURL(res.data as Blob);
+    },
+  });
+  if (!data) return <div className="text-xs text-slate-400">Memuat foto...</div>;
+  return <img src={data} alt="Bukti Terima" className="w-full max-h-64 object-contain rounded-lg border border-slate-200" />;
 }

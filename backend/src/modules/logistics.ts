@@ -1,11 +1,14 @@
 import { Router } from "express";
 import { z } from "zod";
+import multer from "multer";
 import { prisma } from "../lib/prisma.js";
 import { ok, asyncHandler, ApiError } from "../lib/http.js";
 import { nextDocNumber } from "../lib/sequence.js";
+import { putObject, getObjectStream, storageEnabled } from "../services/storage.js";
 import { audit } from "../lib/audit.js";
 
 const router = Router();
+const upload = multer({ storage: multer.memoryStorage(), limits: { fileSize: 8 * 1024 * 1024 } });
 
 // ── List shipments ──
 router.get(
@@ -135,6 +138,42 @@ router.post(
     });
     await audit({ userId: req.user?.sub, action: "DELIVER", entity: "Shipment", entityId: ship.id, after: updated, ip: req.ip });
     ok(res, updated);
+  }),
+);
+
+// ── Upload foto bukti terima (POD) ke MinIO ──
+router.post(
+  "/shipments/:id/pod-photo",
+  upload.single("photo"),
+  asyncHandler(async (req, res) => {
+    if (!storageEnabled) throw ApiError.badRequest("Penyimpanan foto (MinIO) belum dikonfigurasi");
+    const file = (req as any).file as { buffer: Buffer; mimetype: string } | undefined;
+    if (!file) throw ApiError.badRequest("File foto tidak ada");
+    if (!file.mimetype.startsWith("image/")) throw ApiError.badRequest("File harus berupa gambar");
+
+    const ship = await prisma.shipment.findUnique({ where: { id: req.params.id } });
+    if (!ship) throw ApiError.notFound("Pengiriman tidak ditemukan");
+
+    const ext = file.mimetype.split("/")[1] || "jpg";
+    const objectName = `${ship.number}-${Date.now()}.${ext}`;
+    await putObject(objectName, file.buffer, file.mimetype);
+
+    const updated = await prisma.shipment.update({ where: { id: ship.id }, data: { podPhotoUrl: objectName } });
+    await audit({ userId: req.user?.sub, action: "POD_PHOTO", entity: "Shipment", entityId: ship.id, ip: req.ip });
+    ok(res, { podPhotoUrl: updated.podPhotoUrl });
+  }),
+);
+
+// ── Stream foto POD (lewat backend; MinIO tetap internal) ──
+router.get(
+  "/shipments/:id/pod-photo",
+  asyncHandler(async (req, res) => {
+    const ship = await prisma.shipment.findUnique({ where: { id: req.params.id } });
+    if (!ship?.podPhotoUrl) throw ApiError.notFound("Foto POD tidak ada");
+    const stream = await getObjectStream(ship.podPhotoUrl);
+    res.setHeader("Content-Type", "image/jpeg");
+    res.setHeader("Cache-Control", "private, max-age=3600");
+    stream.pipe(res);
   }),
 );
 

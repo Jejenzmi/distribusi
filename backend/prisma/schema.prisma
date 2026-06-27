@@ -721,6 +721,7 @@ model Shipment {
   lastLng       Float?
   podReceiver   String?            // nama penerima (Proof of Delivery)
   podNote       String?
+  podPhotoUrl   String?            // object name foto POD di MinIO
   positions     ShipmentPosition[]
   createdAt     DateTime           @default(now())
   updatedAt     DateTime           @updatedAt

@@ -1,8 +1,10 @@
 import { createApp } from "./app.js";
 import { config } from "./config/index.js";
 import { prisma } from "./lib/prisma.js";
+import { ensureBucket } from "./services/storage.js";
 
 const app = createApp();
+ensureBucket();
 
 const server = app.listen(config.port, () => {
   console.log(`\n  ERP Distribusi API → http://localhost:${config.port}`);
