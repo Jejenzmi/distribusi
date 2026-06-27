@@ -4,6 +4,7 @@ import { prisma } from "../lib/prisma.js";
 import { ok, asyncHandler } from "../lib/http.js";
 import { moveStock } from "../services/inventory.js";
 import { addCostLayer, consumeCost } from "../services/valuation.js";
+import { postJournal, ACC } from "../services/accounting.js";
 import { getSettings } from "../lib/settings.js";
 import { audit } from "../lib/audit.js";
 
@@ -122,6 +123,7 @@ router.get(
     const rows = layers.map((l) => {
       const d = Math.ceil((new Date(l.expiryDate!).getTime() - now.getTime()) / 86400000);
       return {
+        id: l.id,
         product: pmap.get(l.productId)?.name ?? "-",
         sku: pmap.get(l.productId)?.sku ?? "-",
         warehouse: wmap.get(l.warehouseId)?.name ?? "-",
@@ -139,6 +141,51 @@ router.get(
       critical: rows.filter((r) => r.level === "CRITICAL").length,
       expiredValue: rows.filter((r) => r.level === "EXPIRED").reduce((s, r) => s + r.value, 0),
     });
+  }),
+);
+
+// Write-off batch kadaluarsa: keluarkan stok batch ED, posting kerugian.
+//   Dr Beban Operasional (kerugian persediaan kadaluarsa) / Cr Persediaan.
+router.post(
+  "/write-off-expired",
+  asyncHandler(async (req, res) => {
+    const layerId = (req.body?.layerId as string) || undefined; // opsional: 1 batch saja
+    const now = new Date();
+    const layers = await prisma.costLayer.findMany({
+      where: { id: layerId, qtyRemaining: { gt: 0 }, expiryDate: { not: null, lt: now } },
+    });
+    if (layers.length === 0) throw ApiError.badRequest("Tidak ada batch kadaluarsa untuk di-write-off");
+
+    let totalValue = 0;
+    let count = 0;
+    await prisma.$transaction(async (tx) => {
+      for (const l of layers) {
+        const qty = Number(l.qtyRemaining);
+        const value = qty * Number(l.unitCost);
+        await tx.costLayer.update({ where: { id: l.id }, data: { qtyRemaining: 0 } });
+        await moveStock(tx, {
+          productId: l.productId,
+          warehouseId: l.warehouseId,
+          type: "ADJUST",
+          qty: -qty,
+          refType: "WRITEOFF",
+          refId: l.id,
+          note: `Write-off kadaluarsa batch ${l.batchNo ?? "-"}`,
+          value: -value,
+          allowNegative: true,
+        });
+        await postJournal(tx, {
+          memo: `Write-off persediaan kadaluarsa batch ${l.batchNo ?? "-"}`,
+          refType: "WRITEOFF",
+          refId: l.id,
+          lines: [{ accountCode: ACC.OPEX, debit: value }, { accountCode: ACC.INVENTORY, credit: value }],
+        });
+        totalValue += value;
+        count++;
+      }
+    });
+    await audit({ userId: req.user?.sub, action: "WRITEOFF", entity: "CostLayer", entityId: layerId ?? "all-expired", after: { count, totalValue }, ip: req.ip });
+    ok(res, { count, totalValue });
   }),
 );
 

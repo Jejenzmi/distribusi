@@ -41,6 +41,11 @@ export default function Inventory() {
   const company = useQuery({ queryKey: ["settings"], queryFn: () => unwrap<any>(api.get("/settings")) });
   const valuation = useQuery({ queryKey: ["valuation"], queryFn: () => unwrap<any>(api.get("/inventory/valuation")), enabled: tab === "valuation" });
   const expiry = useQuery({ queryKey: ["expiring"], queryFn: () => unwrap<any>(api.get("/inventory/expiring?days=120")), enabled: tab === "expiry" });
+  const writeOff = useMutation({
+    mutationFn: (layerId?: string) => unwrap(api.post("/inventory/write-off-expired", layerId ? { layerId } : {})),
+    onSuccess: (r: any) => { qc.invalidateQueries({ queryKey: ["expiring"] }); qc.invalidateQueries({ queryKey: ["stock"] }); alert(`Write-off ${r.count} batch (Rp ${Number(r.totalValue).toLocaleString("id-ID")}) — jurnal kerugian diposting.`); },
+    onError: (e) => alert(apiError(e)),
+  });
 
   function exportCardCSV(c: any) {
     const rows: (string | number)[][] = [];
@@ -173,12 +178,13 @@ export default function Inventory() {
               <div className="px-4 py-3 bg-rose-50 flex items-center gap-4 text-sm">
                 <span className="font-bold text-rose-700">⚠ {expiry.data.expired} batch KADALUARSA (Rp {fmtNum(Math.round(expiry.data.expiredValue))})</span>
                 <span className="text-amber-700">{expiry.data.critical} kritis (≤30 hari)</span>
-                <span className="text-slate-500">menampilkan batch ≤120 hari</span>
+                <span className="text-slate-500">batch ≤120 hari</span>
+                {expiry.data.expired > 0 && <Button variant="danger" className="ml-auto" disabled={writeOff.isPending} onClick={() => { if (confirm(`Write-off SEMUA ${expiry.data.expired} batch kadaluarsa? Stok dikeluarkan & kerugian dijurnal.`)) writeOff.mutate(undefined); }}>🗑️ Write-off Semua Expired</Button>}
               </div>
               {!expiry.data.rows.length ? <Empty msg="Tidak ada batch mendekati kadaluarsa" /> : (
-                <Table head={["Produk", "SKU", "Gudang", "No. Batch", "Kadaluarsa", "Qty", "Sisa Hari", "Status"]}>
-                  {expiry.data.rows.map((r: any, i: number) => (
-                    <tr key={i} className="hover:bg-slate-50">
+                <Table head={["Produk", "SKU", "Gudang", "No. Batch", "Kadaluarsa", "Qty", "Sisa Hari", "Status", ""]}>
+                  {expiry.data.rows.map((r: any) => (
+                    <tr key={r.id} className="hover:bg-slate-50">
                       <td className="px-4 py-2.5">{r.product}</td>
                       <td className="px-4 py-2.5 text-slate-500">{r.sku}</td>
                       <td className="px-4 py-2.5 text-slate-500">{r.warehouse}</td>
@@ -188,6 +194,9 @@ export default function Inventory() {
                       <td className="px-4 py-2.5">{r.daysToExpiry < 0 ? `${-r.daysToExpiry} hr lewat` : `${r.daysToExpiry} hr`}</td>
                       <td className="px-4 py-2.5">
                         <span className={`inline-flex px-2 py-0.5 rounded-full text-[11px] font-bold ${r.level === "EXPIRED" ? "bg-red-100 text-red-700" : r.level === "CRITICAL" ? "bg-amber-100 text-amber-700" : "bg-slate-100 text-slate-600"}`}>{r.level}</span>
+                      </td>
+                      <td className="px-4 py-2.5 text-right">
+                        {r.level === "EXPIRED" && <Button variant="ghost" disabled={writeOff.isPending} onClick={() => { if (confirm(`Write-off batch ${r.batchNo}?`)) writeOff.mutate(r.id); }}>Write-off</Button>}
                       </td>
                     </tr>
                   ))}

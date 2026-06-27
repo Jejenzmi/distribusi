@@ -1,6 +1,6 @@
 import { useState } from "react";
-import { useQuery } from "@tanstack/react-query";
-import { api, unwrap } from "../../lib/api";
+import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
+import { api, unwrap, apiError } from "../../lib/api";
 import { Button, Card, Empty, PageHeader, Table, fmtIDR, fmtDate } from "../../components/ui";
 
 interface Line { id: string; debit: string; credit: string; account: { code: string; name: string } }
@@ -8,8 +8,14 @@ interface Entry { id: string; number: string; memo?: string; refType?: string; c
 interface LedgerRow { id: string; code: string; name: string; type: string; debit: number; credit: number; balance: number }
 
 export default function Journals() {
+  const qc = useQueryClient();
   const [tab, setTab] = useState<"journal" | "ledger">("ledger");
   const journals = useQuery({ queryKey: ["journals"], queryFn: () => unwrap<Entry[]>(api.get("/finance/journals")), enabled: tab === "journal" });
+  const requestCorrection = useMutation({
+    mutationFn: ({ entryId, reason }: { entryId: string; reason: string }) => unwrap(api.post("/finance/corrections", { entryId, reason })),
+    onSuccess: () => { qc.invalidateQueries({ queryKey: ["corrections"] }); alert("Pengajuan koreksi terkirim. Menunggu persetujuan atasan."); },
+    onError: (e) => alert(apiError(e)),
+  });
   const ledger = useQuery({ queryKey: ["ledger"], queryFn: () => unwrap<LedgerRow[]>(api.get("/finance/ledger")), enabled: tab === "ledger" });
 
   const totalD = ledger.data?.reduce((s, r) => s + r.debit, 0) ?? 0;
@@ -54,7 +60,12 @@ export default function Journals() {
               <Card key={e.id} className="p-4">
                 <div className="flex justify-between items-center mb-2">
                   <div><span className="font-medium">{e.number}</span> <span className="text-slate-400 text-sm ml-2">{e.memo}</span></div>
-                  <span className="text-xs text-slate-400">{fmtDate(e.createdAt)} · {e.refType}</span>
+                  <div className="flex items-center gap-3">
+                    <span className="text-xs text-slate-400">{fmtDate(e.createdAt)} · {e.refType}</span>
+                    {e.refType !== "KOREKSI" && (
+                      <Button variant="ghost" onClick={() => { const reason = prompt("Alasan koreksi jurnal " + e.number + ":"); if (reason && reason.length >= 3) requestCorrection.mutate({ entryId: e.id, reason }); }}>✏️ Ajukan Koreksi</Button>
+                    )}
+                  </div>
                 </div>
                 <table className="w-full text-sm">
                   <tbody>

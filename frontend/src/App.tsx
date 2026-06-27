@@ -30,6 +30,7 @@ import Uoms from "./pages/Uoms";
 import Categories from "./pages/Categories";
 import Periods from "./pages/finance/Periods";
 import Statements from "./pages/finance/Statements";
+import Corrections from "./pages/finance/Corrections";
 import BI from "./pages/BI";
 import WMS from "./pages/WMS";
 import Audit from "./pages/Audit";
@@ -77,6 +78,7 @@ export default function App() {
         <Route path="/finance/receivables" element={<Receivables />} />
         <Route path="/finance/periods" element={<Periods />} />
         <Route path="/finance/statements" element={<Statements />} />
+        <Route path="/finance/corrections" element={<Corrections />} />
         <Route path="/bi" element={<BI />} />
         <Route path="/assets" element={<Assets />} />
         <Route path="/tax" element={<Tax />} />

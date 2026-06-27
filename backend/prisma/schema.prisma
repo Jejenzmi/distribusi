@@ -402,10 +402,30 @@ model JournalEntry {
   number    String        @unique
   date      DateTime      @default(now())
   memo      String?
-  refType   String?       // SO | PO | INVOICE | BILL | MANUAL
+  refType   String?       // SO | PO | INVOICE | BILL | MANUAL | KOREKSI
   refId     String?
   lines     JournalLine[]
+  corrections Correction[] @relation("CorrectedEntry")
   createdAt DateTime      @default(now())
+}
+
+// ───────────────────────── Koreksi (error correction) dgn approval atasan ─────────────────────────
+// Jurnal terposting tidak diedit langsung; diajukan koreksi → disetujui admin →
+// sistem posting jurnal PEMBALIK (debit/kredit dibalik).
+model Correction {
+  id          String       @id @default(cuid())
+  entryId     String       // jurnal yang dikoreksi
+  entry       JournalEntry @relation("CorrectedEntry", fields: [entryId], references: [id])
+  reason      String
+  status      String       @default("PENDING") // PENDING | APPROVED | REJECTED
+  requestedBy String?
+  requestedAt DateTime     @default(now())
+  approvedBy  String?
+  approvedAt  DateTime?
+  rejectNote  String?
+  reversalEntryId String?   // jurnal pembalik yang dihasilkan
+  createdAt   DateTime     @default(now())
+  @@index([status])
 }
 
 model JournalLine {
