@@ -14,7 +14,9 @@ String fmtDate(dynamic iso) {
   return d == null ? '-' : DateFormat('d MMM yyyy', 'id').format(d);
 }
 
-const brand = Color(0xFF16518F);
+const brand = Color(0xFF0E7490); // teal-navy DBM (lebih segar)
+const brandNavy = Color(0xFF13284B);
+const brandTeal = Color(0xFF1AA6A0);
 
 Color statusColor(String s) {
   switch (s) {
