@@ -1,6 +1,7 @@
 import 'package:flutter/material.dart';
 import '../api.dart';
 import '../util.dart';
+import '../widgets/ui.dart';
 import 'scan_product_screen.dart';
 
 class DashboardScreen extends StatefulWidget {
@@ -43,93 +44,60 @@ class _DashboardScreenState extends State<DashboardScreen> {
           final recent = (d['recentSalesOrders'] as List?) ?? [];
 
           return ListView(
-            padding: const EdgeInsets.all(16),
+            padding: EdgeInsets.zero,
             children: [
-              const Text('Dashboard',
-                  style: TextStyle(fontSize: 22, fontWeight: FontWeight.bold)),
-              const Text('Ringkasan operasional & keuangan',
-                  style: TextStyle(color: Colors.grey)),
-              const SizedBox(height: 16),
-              InkWell(
-                onTap: () => Navigator.of(context).push(MaterialPageRoute(builder: (_) => const ScanProductScreen())),
-                borderRadius: BorderRadius.circular(14),
-                child: Container(
-                  padding: const EdgeInsets.all(16),
-                  decoration: BoxDecoration(
-                    borderRadius: BorderRadius.circular(14),
-                    gradient: LinearGradient(colors: [brand, const Color(0xFF1D4ED8)]),
+              const GreetingHeader(),
+              Padding(
+                padding: const EdgeInsets.all(16),
+                child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
+                  ActionCard(
+                    icon: Icons.qr_code_scanner, title: 'Scan Produk', subtitle: 'Tembak barcode/QR (scanner Zebra)',
+                    colors: const [brandTeal, brand],
+                    onTap: () => Navigator.of(context).push(MaterialPageRoute(builder: (_) => const ScanProductScreen())),
                   ),
-                  child: const Row(children: [
-                    Icon(Icons.qr_code_scanner, color: Colors.white, size: 32),
-                    SizedBox(width: 14),
-                    Expanded(child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
-                      Text('Scan Produk', style: TextStyle(color: Colors.white, fontSize: 17, fontWeight: FontWeight.bold)),
-                      Text('Tembak barcode/QR dgn scanner Zebra', style: TextStyle(color: Colors.white70, fontSize: 12)),
-                    ])),
-                    Icon(Icons.chevron_right, color: Colors.white),
-                  ]),
-                ),
-              ),
-              const SizedBox(height: 16),
-              GridView.count(
-                crossAxisCount: 2,
-                shrinkWrap: true,
-                physics: const NeverScrollableScrollPhysics(),
-                childAspectRatio: 1.7,
-                mainAxisSpacing: 12,
-                crossAxisSpacing: 12,
-                children: [
-                  _Stat('Total Penjualan', rupiah(f['salesTotal']), brand),
-                  _Stat('Piutang (AR)', rupiah(f['arOutstanding']), Colors.orange.shade700),
-                  _Stat('Hutang (AP)', rupiah(f['apOutstanding']), Colors.red.shade600),
-                  _Stat('Produk', '${c['products']}', Colors.blueGrey),
-                ],
-              ),
-              const SizedBox(height: 8),
-              _Section(
-                title: 'Sales Order Terbaru',
-                child: recent.isEmpty
-                    ? const _Empty()
-                    : Column(
-                        children: [
-                          for (final o in recent)
-                            ListTile(
-                              dense: true,
-                              contentPadding: EdgeInsets.zero,
-                              title: Text(o['number']),
-                              subtitle: Text(o['customer']),
-                              trailing: Column(
-                                crossAxisAlignment: CrossAxisAlignment.end,
-                                mainAxisAlignment: MainAxisAlignment.center,
-                                children: [
-                                  Text(rupiah(o['total']),
-                                      style: const TextStyle(fontWeight: FontWeight.w600)),
+                  const SizedBox(height: 16),
+                  GridView.count(
+                    crossAxisCount: 2, shrinkWrap: true, physics: const NeverScrollableScrollPhysics(),
+                    childAspectRatio: 1.55, mainAxisSpacing: 12, crossAxisSpacing: 12,
+                    children: [
+                      StatCard('Total Penjualan', rupiah(f['salesTotal']), Icons.trending_up, const [Color(0xFF2563EB), Color(0xFF1D4ED8)]),
+                      StatCard('Piutang (AR)', rupiah(f['arOutstanding']), Icons.account_balance_wallet, const [Color(0xFFF59E0B), Color(0xFFD97706)]),
+                      StatCard('Hutang (AP)', rupiah(f['apOutstanding']), Icons.receipt_long, const [Color(0xFFF43F5E), Color(0xFFE11D48)]),
+                      StatCard('Produk', '${c['products']}', Icons.inventory_2, const [Color(0xFF0D9488), Color(0xFF0E7490)]),
+                    ],
+                  ),
+                  const SizedBox(height: 14),
+                  SectionCard(
+                    title: 'Sales Order Terbaru',
+                    child: recent.isEmpty
+                        ? const _Empty()
+                        : Column(children: [
+                            for (final o in recent)
+                              ListTile(
+                                dense: true, contentPadding: EdgeInsets.zero,
+                                title: Text(o['number']), subtitle: Text(o['customer']),
+                                trailing: Column(crossAxisAlignment: CrossAxisAlignment.end, mainAxisAlignment: MainAxisAlignment.center, children: [
+                                  Text(rupiah(o['total']), style: const TextStyle(fontWeight: FontWeight.w600)),
                                   StatusChip(o['status']),
-                                ],
+                                ]),
                               ),
-                            ),
-                        ],
-                      ),
-              ),
-              _Section(
-                title: '⚠️ Stok Menipis (EWS)',
-                child: low.isEmpty
-                    ? const _Empty(msg: 'Semua stok aman')
-                    : Column(
-                        children: [
-                          for (final s in low)
-                            ListTile(
-                              dense: true,
-                              contentPadding: EdgeInsets.zero,
-                              title: Text(s['product']),
-                              subtitle: Text(s['warehouse']),
-                              trailing: Text('${s['qty']} / min ${s['minStock']}',
-                                  style: TextStyle(
-                                      color: Colors.red.shade600,
-                                      fontWeight: FontWeight.w600)),
-                            ),
-                        ],
-                      ),
+                          ]),
+                  ),
+                  const SizedBox(height: 12),
+                  SectionCard(
+                    title: '⚠️ Stok Menipis (EWS)',
+                    child: low.isEmpty
+                        ? const _Empty(msg: 'Semua stok aman ✓')
+                        : Column(children: [
+                            for (final s in low)
+                              ListTile(
+                                dense: true, contentPadding: EdgeInsets.zero,
+                                title: Text(s['product']), subtitle: Text(s['warehouse']),
+                                trailing: Text('${s['qty']} / min ${s['minStock']}', style: TextStyle(color: Colors.red.shade600, fontWeight: FontWeight.w600)),
+                              ),
+                          ]),
+                  ),
+                ]),
               ),
             ],
           );
@@ -139,73 +107,11 @@ class _DashboardScreenState extends State<DashboardScreen> {
   }
 }
 
-class _Stat extends StatelessWidget {
-  final String label, value;
-  final Color color;
-  const _Stat(this.label, this.value, this.color);
-  @override
-  Widget build(BuildContext context) {
-    return Card(
-      elevation: 0,
-      shape: RoundedRectangleBorder(
-          borderRadius: BorderRadius.circular(14),
-          side: BorderSide(color: Colors.grey.shade200)),
-      child: Padding(
-        padding: const EdgeInsets.all(14),
-        child: Column(
-          crossAxisAlignment: CrossAxisAlignment.start,
-          mainAxisAlignment: MainAxisAlignment.center,
-          children: [
-            Text(label, style: const TextStyle(fontSize: 12, color: Colors.grey)),
-            const SizedBox(height: 4),
-            FittedBox(
-              fit: BoxFit.scaleDown,
-              alignment: Alignment.centerLeft,
-              child: Text(value,
-                  style: TextStyle(fontSize: 19, fontWeight: FontWeight.bold, color: color)),
-            ),
-          ],
-        ),
-      ),
-    );
-  }
-}
-
-class _Section extends StatelessWidget {
-  final String title;
-  final Widget child;
-  const _Section({required this.title, required this.child});
-  @override
-  Widget build(BuildContext context) {
-    return Card(
-      elevation: 0,
-      margin: const EdgeInsets.only(top: 12),
-      shape: RoundedRectangleBorder(
-          borderRadius: BorderRadius.circular(14),
-          side: BorderSide(color: Colors.grey.shade200)),
-      child: Padding(
-        padding: const EdgeInsets.all(16),
-        child: Column(
-          crossAxisAlignment: CrossAxisAlignment.start,
-          children: [
-            Text(title, style: const TextStyle(fontWeight: FontWeight.bold)),
-            const SizedBox(height: 4),
-            child,
-          ],
-        ),
-      ),
-    );
-  }
-}
-
 class _Empty extends StatelessWidget {
   final String msg;
   const _Empty({this.msg = 'Belum ada data'});
   @override
-  Widget build(BuildContext context) => Padding(
-        padding: const EdgeInsets.symmetric(vertical: 16),
-        child: Center(child: Text(msg, style: const TextStyle(color: Colors.grey))),
-      );
+  Widget build(BuildContext context) => Padding(padding: const EdgeInsets.symmetric(vertical: 16), child: Center(child: Text(msg, style: const TextStyle(color: Colors.grey))));
 }
 
 class _ErrorView extends StatelessWidget {
@@ -214,15 +120,13 @@ class _ErrorView extends StatelessWidget {
   const _ErrorView({required this.message, required this.onRetry});
   @override
   Widget build(BuildContext context) {
-    return ListView(
-      children: [
-        const SizedBox(height: 120),
-        Icon(Icons.cloud_off, size: 48, color: Colors.grey.shade400),
-        const SizedBox(height: 12),
-        Center(child: Text(message, textAlign: TextAlign.center)),
-        const SizedBox(height: 12),
-        Center(child: FilledButton(onPressed: onRetry, child: const Text('Coba lagi'))),
-      ],
-    );
+    return ListView(children: [
+      const SizedBox(height: 120),
+      Icon(Icons.cloud_off, size: 48, color: Colors.grey.shade400),
+      const SizedBox(height: 12),
+      Center(child: Text(message, textAlign: TextAlign.center)),
+      const SizedBox(height: 12),
+      Center(child: FilledButton(onPressed: onRetry, child: const Text('Coba lagi'))),
+    ]);
   }
 }

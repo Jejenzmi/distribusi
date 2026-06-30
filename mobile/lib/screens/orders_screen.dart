@@ -1,6 +1,7 @@
 import 'package:flutter/material.dart';
 import '../api.dart';
 import '../util.dart';
+import '../widgets/ui.dart';
 import 'take_order_screen.dart';
 
 class OrdersScreen extends StatefulWidget {
@@ -45,17 +46,16 @@ class _OrdersScreenState extends State<OrdersScreen> {
           }
           final list = (snap.data as List?) ?? [];
           return ListView(
-            padding: const EdgeInsets.all(16),
+            padding: EdgeInsets.zero,
             children: [
-              const Text('Penjualan',
-                  style: TextStyle(fontSize: 22, fontWeight: FontWeight.bold)),
-              const Text('Daftar Sales Order', style: TextStyle(color: Colors.grey)),
-              const SizedBox(height: 12),
+              const GreetingHeader(),
+              const Padding(padding: EdgeInsets.fromLTRB(16, 16, 16, 6), child: Text('Daftar Sales Order', style: TextStyle(fontWeight: FontWeight.bold, fontSize: 16))),
               if (list.isEmpty)
                 const Padding(
                   padding: EdgeInsets.only(top: 40),
                   child: Center(child: Text('Belum ada order', style: TextStyle(color: Colors.grey))),
                 ),
+              Padding(padding: const EdgeInsets.symmetric(horizontal: 16), child: Column(children: [
               for (final o in list)
                 Card(
                   elevation: 0,
@@ -78,6 +78,7 @@ class _OrdersScreenState extends State<OrdersScreen> {
                     ),
                   ),
                 ),
+              ])),
             ],
           );
         },
