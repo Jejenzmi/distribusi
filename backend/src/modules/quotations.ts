@@ -34,7 +34,7 @@ router.post(
     // Penegakan price-list (sama seperti Sales Order): hanya sales.price.override boleh harga manual.
     const cust = await prisma.customer.findUnique({ where: { id: input.customerId }, select: { channel: true } });
     const canOverride = req.user?.role === "admin" || (req.user?.permissions ?? []).includes("sales.price.override");
-    const lines = [];
+    const lines: any[] = [];
     for (const i of input.items) {
       const price = canOverride ? i.price : (await resolvePrice(i.productId, cust?.channel ?? null, i.qty)).price;
       lines.push({ productId: i.productId, qty: i.qty, price, subtotal: i.qty * price });

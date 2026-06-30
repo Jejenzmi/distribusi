@@ -62,7 +62,7 @@ router.post(
   asyncHandler(async (req, res) => {
     const input = createSchema.parse(req.body);
     await assertBranchWarehouse(req, input.warehouseId);
-    const lines = [];
+    const lines: any[] = [];
     for (const i of input.items) {
       const qtyBase = i.qty * (await factorToBase(prisma, i.productId, i.uomId));
       lines.push({ productId: i.productId, qty: qtyBase, price: i.price, subtotal: qtyBase * i.price, batchNo: i.batchNo ?? null, expiryDate: i.expiryDate ?? null });
@@ -144,7 +144,7 @@ router.post(
         },
       });
 
-      const lines = [{ accountCode: ACC.INVENTORY, debit: Number(order.subtotal) }];
+      const lines: any[] = [{ accountCode: ACC.INVENTORY, debit: Number(order.subtotal) }];
       if (Number(order.taxAmount) > 0) lines.push({ accountCode: ACC.VAT_IN, debit: Number(order.taxAmount) });
       lines.push({ accountCode: ACC.AP, credit: Number(order.total) });
       await postJournal(tx, { memo: `Pembelian ${order.number}`, refType: "PO", refId: order.id, lines });

@@ -108,7 +108,7 @@ router.post(
     // Penegakan price-list: hanya user ber-izin sales.price.override (admin/manajer) boleh harga manual.
     const canOverride = req.user?.role === "admin" || (req.user?.permissions ?? []).includes("sales.price.override");
     // Konversi tiap item ke satuan dasar (qty × faktor kemasan) + tetapkan harga resmi bila tak boleh override.
-    const lines = [];
+    const lines: any[] = [];
     for (const i of input.items) {
       const qtyBase = i.qty * (await factorToBase(prisma, i.productId, i.uomId));
       const price = canOverride ? i.price : (await resolvePrice(i.productId, cust?.channel ?? null, qtyBase)).price;

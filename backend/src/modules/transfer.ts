@@ -63,7 +63,7 @@ router.post(
     const byId = new Map(products.map((p) => [p.id, p]));
 
     let totalCost = 0;
-    const items = [];
+    const items: any[] = [];
     for (const i of input.items) {
       const cost = Number(byId.get(i.productId)?.costPrice ?? 0);
       const qtyBase = i.qty * (await factorToBase(prisma, i.productId, i.uomId));

@@ -1,4 +1,5 @@
 import { Router } from "express";
+import { prisma } from "./lib/prisma.js";
 import { authenticate } from "./middleware/auth.js";
 import authModule from "./modules/auth.js";
 import notificationsModule from "./modules/notifications.js";
@@ -35,6 +36,16 @@ const api = Router();
 api.use("/auth", authModule);
 api.use("/portal", portalModule); // self-service mitra (auth portal tersendiri)
 api.use("/notifications", notificationsModule); // SSE /stream auth via query token
+
+// Health publik (untuk monitoring/healthcheck VPS) — sebelum authenticate.
+api.get("/health", async (_req, res) => {
+  try {
+    await prisma.$queryRaw`SELECT 1`;
+    res.json({ status: "ok", db: "up", time: new Date().toISOString() });
+  } catch {
+    res.status(503).json({ status: "degraded", db: "down" });
+  }
+});
 
 // Everything below requires a valid admin token.
 api.use(authenticate);

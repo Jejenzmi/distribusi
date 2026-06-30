@@ -24,7 +24,7 @@ export const ACC = {
   OTHER_INCOME: "4-9000", // Pendapatan Lain-lain (klaim & rebate prinsipal)
   WHT_PAYABLE: "2-2100", // Hutang PPh 23 (dipotong dari pembayaran ke vendor jasa)
   WHT_PREPAID: "1-1450", // PPh 23 Dibayar Dimuka (dipotong pelanggan dari pembayaran ke kita)
-} as const;
+};
 
 /** Pastikan satu akun COA ada (buat bila belum) — untuk posting yang butuh akun khusus. */
 export async function ensureAccount(tx: Prisma.TransactionClient, code: string, name: string, type: "ASSET" | "LIABILITY" | "EQUITY" | "REVENUE" | "EXPENSE") {
