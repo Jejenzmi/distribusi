@@ -10,6 +10,8 @@ import '../config.dart';
 import '../util.dart';
 import '../services/location.dart';
 import '../widgets/ui.dart';
+import 'stock_check_sheet.dart';
+import 'collection_sheet.dart';
 
 /// Salesman: rute kunjungan hari ini (ditentukan SPV). Check-in/out divalidasi radius GPS + foto.
 class JourneyScreen extends StatefulWidget {
@@ -99,6 +101,8 @@ class _JourneyScreenState extends State<JourneyScreen> {
               Padding(
                 padding: const EdgeInsets.all(16),
                 child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
+                  const WorkdayCard(),
+                  const SizedBox(height: 14),
                   Row(children: [
                     const Expanded(child: Text('Kunjungan Hari Ini', style: TextStyle(fontWeight: FontWeight.bold, fontSize: 16))),
                     Container(padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 4), decoration: BoxDecoration(color: brand.withOpacity(.1), borderRadius: BorderRadius.circular(20)),
@@ -172,19 +176,105 @@ class _JourneyScreenState extends State<JourneyScreen> {
           if (!hasGps) const Padding(padding: EdgeInsets.only(top: 4), child: Text('⚠ Outlet belum punya titik GPS (radius tak divalidasi)', style: TextStyle(color: Colors.orange, fontSize: 11))),
           if (p['checkInAt'] != null) Padding(padding: const EdgeInsets.only(top: 4), child: Text('Check-in ${_t(p['checkInAt'])}${p['checkInDistanceM'] != null ? ' · ${p['checkInDistanceM']}m' : ''}${p['checkOutAt'] != null ? ' → out ${_t(p['checkOutAt'])}' : ''}', style: const TextStyle(fontSize: 11.5, color: Colors.black54))),
           const SizedBox(height: 10),
-          Row(children: [
-            if (st == 'PLANNED') Expanded(child: FilledButton.icon(onPressed: _busy ? null : () => _checkin(p), icon: const Icon(Icons.login), label: const Text('Check-in'))),
-            if (st == 'CHECKED_IN') ...[
-              Expanded(child: OutlinedButton.icon(onPressed: _busy ? null : () => _photo(p), icon: const Icon(Icons.camera_alt), label: const Text('Foto'))),
+          if (st == 'PLANNED') SizedBox(width: double.infinity, child: FilledButton.icon(onPressed: _busy ? null : () => _checkin(p), icon: const Icon(Icons.login), label: const Text('Check-in'))),
+          if (st == 'CHECKED_IN') Column(children: [
+            Row(children: [
+              Expanded(child: OutlinedButton.icon(onPressed: () => showStockCheck(context, p['id'] as String), icon: const Icon(Icons.inventory_2_outlined, size: 18), label: const Text('Cek Stok'))),
               const SizedBox(width: 8),
-              Expanded(child: FilledButton.icon(onPressed: _busy ? null : () => _checkout(p), icon: const Icon(Icons.logout), label: const Text('Check-out'))),
-            ],
-            if (st == 'DONE') const Expanded(child: Text('✓ Kunjungan selesai', style: TextStyle(color: Colors.green, fontWeight: FontWeight.w600))),
+              Expanded(child: OutlinedButton.icon(onPressed: () => showCollection(context, p['customerId'] as String, p['id'] as String), icon: const Icon(Icons.payments_outlined, size: 18), label: const Text('Tagih'))),
+            ]),
+            const SizedBox(height: 8),
+            Row(children: [
+              Expanded(child: OutlinedButton.icon(onPressed: _busy ? null : () => _photo(p), icon: const Icon(Icons.camera_alt, size: 18), label: const Text('Foto'))),
+              const SizedBox(width: 8),
+              Expanded(child: FilledButton.icon(onPressed: _busy ? null : () => _checkout(p), icon: const Icon(Icons.logout, size: 18), label: const Text('Check-out'))),
+            ]),
           ]),
+          if (st == 'DONE') const Text('✓ Kunjungan selesai', style: TextStyle(color: Colors.green, fontWeight: FontWeight.w600)),
         ]),
       ),
     );
   }
 
   String _t(dynamic iso) { final d = DateTime.tryParse('$iso'); return d == null ? '-' : '${d.hour.toString().padLeft(2, '0')}:${d.minute.toString().padLeft(2, '0')}'; }
+}
+
+/// Kartu absen mulai/akhir kerja + setoran harian.
+class WorkdayCard extends StatefulWidget {
+  const WorkdayCard({super.key});
+  @override
+  State<WorkdayCard> createState() => _WorkdayCardState();
+}
+
+class _WorkdayCardState extends State<WorkdayCard> {
+  Map? _s;
+  bool _loading = true, _busy = false;
+
+  @override
+  void initState() {
+    super.initState();
+    _load();
+  }
+
+  Future<void> _load() async {
+    try { final d = await Api.get('/sfa/workday/today'); if (mounted) setState(() { _s = d as Map?; _loading = false; }); }
+    catch (_) { if (mounted) setState(() => _loading = false); }
+  }
+
+  Future<void> _start() async {
+    setState(() => _busy = true);
+    try {
+      double? lat, lng;
+      try { final l = await getCurrentLocation(); lat = l.lat; lng = l.lng; } catch (_) {}
+      await Api.post('/sfa/workday/start', body: {if (lat != null) 'lat': lat, if (lng != null) 'lng': lng});
+      await _load();
+    } catch (e) { if (mounted) ScaffoldMessenger.of(context).showSnackBar(SnackBar(content: Text('$e'))); }
+    finally { if (mounted) setState(() => _busy = false); }
+  }
+
+  Future<void> _end() async {
+    final depCtrl = TextEditingController(text: '0');
+    final noteCtrl = TextEditingController();
+    final ok = await showDialog<bool>(context: context, builder: (_) => AlertDialog(
+      title: const Text('Akhiri Hari & Setoran'),
+      content: Column(mainAxisSize: MainAxisSize.min, children: [
+        TextField(controller: depCtrl, keyboardType: TextInputType.number, decoration: const InputDecoration(labelText: 'Setoran tunai (Rp)', border: OutlineInputBorder())),
+        const SizedBox(height: 10),
+        TextField(controller: noteCtrl, decoration: const InputDecoration(labelText: 'Catatan', border: OutlineInputBorder())),
+      ]),
+      actions: [TextButton(onPressed: () => Navigator.pop(context, false), child: const Text('Batal')), FilledButton(onPressed: () => Navigator.pop(context, true), child: const Text('Selesai'))],
+    ));
+    if (ok != true) return;
+    setState(() => _busy = true);
+    try {
+      double? lat, lng;
+      try { final l = await getCurrentLocation(); lat = l.lat; lng = l.lng; } catch (_) {}
+      await Api.post('/sfa/workday/end', body: {'depositAmount': double.tryParse(depCtrl.text) ?? 0, 'note': noteCtrl.text, if (lat != null) 'lat': lat, if (lng != null) 'lng': lng});
+      await _load();
+    } catch (e) { if (mounted) ScaffoldMessenger.of(context).showSnackBar(SnackBar(content: Text('$e'))); }
+    finally { if (mounted) setState(() => _busy = false); }
+  }
+
+  String _t(dynamic iso) { final d = DateTime.tryParse('$iso'); return d == null ? '-' : '${d.hour.toString().padLeft(2, '0')}:${d.minute.toString().padLeft(2, '0')}'; }
+
+  @override
+  Widget build(BuildContext context) {
+    if (_loading) return const SizedBox.shrink();
+    final started = _s?['startAt'] != null;
+    final ended = _s?['endAt'] != null;
+    return Container(
+      padding: const EdgeInsets.all(14),
+      decoration: BoxDecoration(borderRadius: BorderRadius.circular(16), gradient: LinearGradient(colors: ended ? [Colors.grey.shade500, Colors.grey.shade600] : [brandTeal, brand])),
+      child: Row(children: [
+        Icon(ended ? Icons.check_circle : started ? Icons.timelapse : Icons.play_circle_fill, color: Colors.white, size: 36),
+        const SizedBox(width: 12),
+        Expanded(child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
+          Text(ended ? 'Hari kerja selesai' : started ? 'Sedang bekerja' : 'Belum mulai kerja', style: const TextStyle(color: Colors.white, fontWeight: FontWeight.bold, fontSize: 14)),
+          Text(started ? 'Mulai ${_t(_s!['startAt'])}${ended ? ' · selesai ${_t(_s!['endAt'])}' : ''}' : 'Tekan tombol untuk absen mulai', style: const TextStyle(color: Colors.white70, fontSize: 11.5)),
+        ])),
+        if (!started) FilledButton(style: FilledButton.styleFrom(backgroundColor: Colors.white, foregroundColor: brand), onPressed: _busy ? null : _start, child: const Text('Mulai')),
+        if (started && !ended) FilledButton(style: FilledButton.styleFrom(backgroundColor: Colors.white, foregroundColor: brand), onPressed: _busy ? null : _end, child: const Text('Akhiri')),
+      ]),
+    );
+  }
 }

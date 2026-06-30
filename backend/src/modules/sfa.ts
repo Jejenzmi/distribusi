@@ -7,6 +7,7 @@ import { requirePermission } from "../middleware/auth.js";
 import { putObject, getObjectStream, storageEnabled } from "../services/storage.js";
 import { getSettings } from "../lib/settings.js";
 import { notify } from "../services/notify.js";
+import { postJournal, ACC } from "../services/accounting.js";
 import { audit } from "../lib/audit.js";
 
 /** Kirim notifikasi ke user salesman (jika ter-link). */
@@ -392,6 +393,170 @@ router.post(
     }
     await audit({ userId: req.user?.sub, action: "GENERATE", entity: "VisitPlan", entityId: `week-${monday.toISOString().slice(0, 10)}`, after: { created }, ip: req.ip });
     ok(res, { created, salesmenNotified: notifiedSalesmen.size });
+  }),
+);
+
+// ═════════ Dashboard KPI SFA ═════════
+// Effective Call, Strike Rate, Drop Size, Coverage, Call Rate — per periode & per salesman.
+router.get(
+  "/kpi",
+  asyncHandler(async (req, res) => {
+    const now = new Date();
+    const from = req.query.from ? new Date(req.query.from as string) : new Date(now.getFullYear(), now.getMonth(), 1);
+    const toRaw = req.query.to ? new Date(req.query.to as string) : now;
+    const to = new Date(toRaw.getFullYear(), toRaw.getMonth(), toRaw.getDate() + 1); // inklusif hari
+    const salesmanId = (req.query.salesmanId as string) || undefined;
+
+    const [visits, orders, totalOutlets] = await Promise.all([
+      prisma.visitPlan.findMany({ where: { planDate: { gte: from, lt: to }, salesmanId }, include: { salesman: { select: { name: true } } } }),
+      prisma.salesOrder.findMany({ where: { date: { gte: from, lt: to }, salesmanId: salesmanId ?? { not: null } }, select: { salesmanId: true, customerId: true, date: true, total: true } }),
+      prisma.customer.count({ where: { isActive: true } }),
+    ]);
+
+    const dayKey = (d: Date) => new Date(d).toISOString().slice(0, 10);
+    const orderVal = new Map<string, number>(); // salesman|customer|date -> total nilai order
+    for (const o of orders) {
+      const k = `${o.salesmanId}|${o.customerId}|${dayKey(o.date)}`;
+      orderVal.set(k, (orderVal.get(k) ?? 0) + Number(o.total));
+    }
+
+    type Agg = { name: string; planned: number; tc: number; ec: number; ecValue: number; outlets: Set<string> };
+    const bySm = new Map<string, Agg>();
+    const coverageOutlets = new Set<string>();
+    for (const v of visits) {
+      const a = bySm.get(v.salesmanId) ?? { name: v.salesman?.name ?? "-", planned: 0, tc: 0, ec: 0, ecValue: 0, outlets: new Set<string>() };
+      a.planned++;
+      if (v.checkInAt) {
+        a.tc++;
+        a.outlets.add(v.customerId);
+        coverageOutlets.add(v.customerId);
+        const val = orderVal.get(`${v.salesmanId}|${v.customerId}|${dayKey(v.planDate)}`);
+        if (val) { a.ec++; a.ecValue += val; }
+      }
+      bySm.set(v.salesmanId, a);
+    }
+
+    const mk = (a: Agg) => ({
+      name: a.name, planned: a.planned, totalCall: a.tc, effectiveCall: a.ec,
+      callRate: a.planned ? Math.round((a.tc / a.planned) * 100) : 0,
+      strikeRate: a.tc ? Math.round((a.ec / a.tc) * 100) : 0,
+      dropSize: a.ec ? Math.round(a.ecValue / a.ec) : 0,
+      outletsVisited: a.outlets.size,
+    });
+    const perSalesman = [...bySm.values()].map(mk).sort((x, y) => y.totalCall - x.totalCall);
+    const sum = (f: (a: Agg) => number) => [...bySm.values()].reduce((s, a) => s + f(a), 0);
+    const TC = sum((a) => a.tc), EC = sum((a) => a.ec), PLANNED = sum((a) => a.planned), ECVAL = sum((a) => a.ecValue);
+
+    ok(res, {
+      period: { from: dayKey(from), to: dayKey(toRaw) },
+      planned: PLANNED, totalCall: TC, effectiveCall: EC,
+      callRate: PLANNED ? Math.round((TC / PLANNED) * 100) : 0,
+      strikeRate: TC ? Math.round((EC / TC) * 100) : 0,
+      dropSize: EC ? Math.round(ECVAL / EC) : 0,
+      coverage: totalOutlets ? Math.round((coverageOutlets.size / totalOutlets) * 100) : 0,
+      outletsVisited: coverageOutlets.size, totalOutlets,
+      perSalesman,
+    });
+  }),
+);
+
+// ═════════ Cek Stok Outlet (shelf stock) ═════════
+router.get(
+  "/plans/:id/stock-check",
+  asyncHandler(async (req, res) => {
+    const rows = await prisma.visitStockCheck.findMany({ where: { visitPlanId: req.params.id }, include: { product: { select: { name: true, sku: true } } } });
+    ok(res, rows);
+  }),
+);
+router.post(
+  "/plans/:id/stock-check",
+  requirePermission("sales.write"),
+  asyncHandler(async (req, res) => {
+    const items = z.array(z.object({ productId: z.string().min(1), qty: z.coerce.number().min(0) })).parse(req.body.items);
+    await prisma.$transaction([
+      prisma.visitStockCheck.deleteMany({ where: { visitPlanId: req.params.id } }),
+      ...items.map((it) => prisma.visitStockCheck.create({ data: { visitPlanId: req.params.id, productId: it.productId, qty: it.qty } })),
+    ]);
+    ok(res, { saved: items.length });
+  }),
+);
+
+// ═════════ Penagihan (Collection) lapangan ═════════
+// Faktur outstanding milik outlet.
+router.get(
+  "/customers/:id/invoices",
+  asyncHandler(async (req, res) => {
+    const rows = await prisma.invoice.findMany({
+      where: { customerId: req.params.id, status: { not: "PAID" } },
+      orderBy: { date: "asc" },
+    });
+    ok(res, rows.map((i) => ({ id: i.id, number: i.number, date: i.date, dueDate: i.dueDate, total: i.total, paidAmount: i.paidAmount, creditedAmount: i.creditedAmount, outstanding: Number(i.total) - Number(i.paidAmount) - Number(i.creditedAmount), status: i.status })));
+  }),
+);
+// Catat penerimaan pembayaran: Dr Kas / Cr Piutang + rekam SfaCollection.
+router.post(
+  "/collections",
+  requirePermission("sales.write"),
+  asyncHandler(async (req, res) => {
+    const input = z.object({ invoiceId: z.string().min(1), amount: z.coerce.number().positive(), method: z.enum(["CASH", "TRANSFER", "GIRO"]).default("CASH"), visitPlanId: z.string().optional() }).parse(req.body);
+    const inv = await prisma.invoice.findUnique({ where: { id: input.invoiceId } });
+    if (!inv) throw ApiError.notFound("Faktur tidak ditemukan");
+    const outstanding = Number(inv.total) - Number(inv.paidAmount) - Number(inv.creditedAmount);
+    if (input.amount > outstanding + 0.01) throw ApiError.badRequest(`Nominal melebihi sisa tagihan (Rp ${outstanding.toLocaleString("id-ID")})`);
+    const own = ownSalesman(req);
+    const result = await prisma.$transaction(async (tx) => {
+      const paid = Number(inv.paidAmount) + input.amount;
+      const status = paid >= Number(inv.total) - Number(inv.creditedAmount) ? "PAID" : "PARTIAL";
+      await tx.invoice.update({ where: { id: inv.id }, data: { paidAmount: paid, status } });
+      await postJournal(tx, {
+        memo: `Penagihan lapangan ${inv.number} (${input.method})`,
+        refType: "AR_PAYMENT", refId: inv.id,
+        lines: [{ accountCode: ACC.CASH, debit: input.amount }, { accountCode: ACC.AR, credit: input.amount }],
+      });
+      return tx.sfaCollection.create({ data: { invoiceId: inv.id, customerId: inv.customerId, salesmanId: own, visitPlanId: input.visitPlanId, amount: input.amount, method: input.method, collectedById: req.user?.sub } });
+    });
+    await audit({ userId: req.user?.sub, action: "COLLECT", entity: "Invoice", entityId: inv.id, after: { amount: input.amount }, ip: req.ip });
+    ok(res, result);
+  }),
+);
+
+// ═════════ Absen Mulai/Akhir Kerja + Setoran ═════════
+function today0() { const d = new Date(); return new Date(d.getFullYear(), d.getMonth(), d.getDate()); }
+router.get(
+  "/workday/today",
+  asyncHandler(async (req, res) => {
+    const own = ownSalesman(req) ?? (req.query.salesmanId as string | undefined);
+    if (!own) return ok(res, null);
+    const s = await prisma.workSession.findUnique({ where: { salesmanId_workDate: { salesmanId: own, workDate: today0() } } });
+    ok(res, s);
+  }),
+);
+router.post(
+  "/workday/start",
+  asyncHandler(async (req, res) => {
+    const own = ownSalesman(req);
+    if (!own || own === "__none__") throw ApiError.badRequest("Akun salesman belum ter-link data salesman");
+    const { lat, lng } = z.object({ lat: z.coerce.number().optional(), lng: z.coerce.number().optional() }).parse(req.body);
+    const s = await prisma.workSession.upsert({
+      where: { salesmanId_workDate: { salesmanId: own, workDate: today0() } },
+      create: { salesmanId: own, workDate: today0(), startAt: new Date(), startLat: lat, startLng: lng },
+      update: {},
+    });
+    ok(res, s);
+  }),
+);
+router.post(
+  "/workday/end",
+  asyncHandler(async (req, res) => {
+    const own = ownSalesman(req);
+    if (!own || own === "__none__") throw ApiError.badRequest("Akun salesman belum ter-link data salesman");
+    const { lat, lng, depositAmount, note } = z.object({ lat: z.coerce.number().optional(), lng: z.coerce.number().optional(), depositAmount: z.coerce.number().min(0).default(0), note: z.string().optional() }).parse(req.body);
+    const s = await prisma.workSession.upsert({
+      where: { salesmanId_workDate: { salesmanId: own, workDate: today0() } },
+      create: { salesmanId: own, workDate: today0(), endAt: new Date(), endLat: lat, endLng: lng, depositAmount, note },
+      update: { endAt: new Date(), endLat: lat, endLng: lng, depositAmount, note },
+    });
+    ok(res, s);
   }),
 );
 
