@@ -45,6 +45,7 @@ import Users from "./pages/Users";
 import SettingsPage from "./pages/Settings";
 import PrintDoc from "./pages/PrintDoc";
 import CashRecon from "./pages/CashRecon";
+import OutletTargets from "./pages/OutletTargets";
 import PrincipalClaims from "./pages/PrincipalClaims";
 
 function Protected({ children }: { children: React.ReactNode }) {
@@ -92,6 +93,7 @@ export default function App() {
         <Route path="/journey-weekly" element={<WeeklySchedule />} />
         <Route path="/sfa-kpi" element={<SfaKpi />} />
         <Route path="/cash-recon" element={<CashRecon />} />
+        <Route path="/outlet-targets" element={<OutletTargets />} />
         <Route path="/principal-claims" element={<PrincipalClaims />} />
         <Route path="/legal" element={<Legal />} />
         <Route path="/finance/accounts" element={<Accounts />} />

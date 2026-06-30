@@ -1,4 +1,12 @@
 import { prisma } from "./prisma.js";
+import { ApiError } from "./http.js";
+
+/** Tolak operasi tulis bila user cabang memakai gudang di luar cabangnya (admin bebas). */
+export async function assertBranchWarehouse(req: any, warehouseId: string) {
+  if (req?.user?.role === "admin" || !req?.user?.branchId) return;
+  const wh = await prisma.warehouse.findUnique({ where: { id: warehouseId }, select: { branchId: true } });
+  if (wh?.branchId !== req.user.branchId) throw ApiError.forbidden("Gudang di luar cabang Anda");
+}
 
 /**
  * Daftar id gudang milik cabang user (untuk isolasi data per cabang).

@@ -183,6 +183,7 @@ model Product {
   promoBuys           Promo[]                   @relation("PromoBuy")
   promoBonuses        Promo[]                   @relation("PromoBonus")
   claimItems          PrincipalClaimItem[]
+  stockTargets        OutletStockTarget[]
   stockChecks         VisitStockCheck[]
   poItems             PurchaseOrderItem[]
   returnItems         SalesReturnItem[]
@@ -235,8 +236,8 @@ model StockMovement {
 
 // ───────────────────────── Mitra Dagang ─────────────────────────
 model Customer {
-  id              String           @id @default(cuid())
-  code            String           @unique
+  id              String              @id @default(cuid())
+  code            String              @unique
   name            String
   phone           String?
   email           String?
@@ -251,12 +252,13 @@ model Customer {
   photoUrl        String? // foto outlet (object name di MinIO)
   visitPlans      VisitPlan[]
   visitSchedules  VisitSchedule[]
+  stockTargets    OutletStockTarget[]
   channel         String? // segmen outlet: SUPERMARKET|MINIMARKET|PASAR|APOTEK|TOKO_OBAT|SALON|RUMAH_SAKIT|KLINIK
-  paymentTermDays Int              @default(30) // termin pembayaran (hari) → jatuh tempo faktur
+  paymentTermDays Int                 @default(30) // termin pembayaran (hari) → jatuh tempo faktur
   branchId        String? // cabang yang melayani outlet ini
-  branch          Branch?          @relation(fields: [branchId], references: [id])
-  creditLimit     Decimal          @default(0) @db.Decimal(18, 2)
-  isActive        Boolean          @default(true)
+  branch          Branch?             @relation(fields: [branchId], references: [id])
+  creditLimit     Decimal             @default(0) @db.Decimal(18, 2)
+  isActive        Boolean             @default(true)
   orders          SalesOrder[]
   quotations      SalesQuotation[]
   invoices        Invoice[]
@@ -264,7 +266,7 @@ model Customer {
   creditNotes     CreditNote[]
   shipments       Shipment[]
   loyaltyAccount  LoyaltyAccount?
-  createdAt       DateTime         @default(now())
+  createdAt       DateTime            @default(now())
 }
 
 model Vendor {
@@ -461,6 +463,19 @@ model VisitPlan {
 
   @@index([salesmanId, planDate])
   @@index([planDate, status])
+}
+
+// Target stok (par level) per outlet+produk → dasar saran reorder (target - stok rak saat ini).
+model OutletStockTarget {
+  id         String   @id @default(cuid())
+  customerId String
+  customer   Customer @relation(fields: [customerId], references: [id], onDelete: Cascade)
+  productId  String
+  product    Product  @relation(fields: [productId], references: [id])
+  targetQty  Decimal  @db.Decimal(18, 2)
+  createdAt  DateTime @default(now())
+
+  @@unique([customerId, productId])
 }
 
 // Daftar harga: per produk, per channel outlet, dengan jenjang minimal qty (tier).

@@ -112,7 +112,11 @@ class _TakeOrderScreenState extends State<TakeOrderScreen> {
       if (src.isEmpty) { ScaffoldMessenger.of(context).showSnackBar(const SnackBar(content: Text('Belum ada data cek stok untuk outlet ini'))); return; }
       setState(() {
         _lines.removeWhere((l) => l.productId == null);
-        for (final s in src) { final l = _OrderLine(productId: s['productId'] as String); _lines.add(l); _resolvePrice(l); }
+        for (final s in src) {
+          final q = double.tryParse('${s['suggestedQty']}') ?? 1;
+          final l = _OrderLine(productId: s['productId'] as String, qty: q > 0 ? q : 1);
+          _lines.add(l); _resolvePrice(l);
+        }
         if (_lines.isEmpty) _lines.add(_OrderLine());
       });
       if (mounted) ScaffoldMessenger.of(context).showSnackBar(SnackBar(content: Text('${src.length} produk dari cek stok terakhir')));

@@ -12,19 +12,20 @@ export default function Receivables() {
   const [pay, setPay] = useState<Invoice | null>(null);
   const [payBill, setPayBill] = useState<Bill | null>(null);
   const [amount, setAmount] = useState("");
+  const [pph, setPph] = useState("");
   const [error, setError] = useState("");
 
   const invoices = useQuery({ queryKey: ["invoices"], queryFn: () => unwrap<Invoice[]>(api.get("/finance/invoices")) });
   const bills = useQuery({ queryKey: ["bills"], queryFn: () => unwrap<Bill[]>(api.get("/finance/bills")), enabled: tab === "ap" });
 
   const doPay = useMutation({
-    mutationFn: () => unwrap(api.post(`/finance/invoices/${pay!.id}/pay`, { amount: Number(amount) })),
-    onSuccess: () => { qc.invalidateQueries({ queryKey: ["invoices"] }); qc.invalidateQueries({ queryKey: ["dashboard"] }); setPay(null); setAmount(""); setError(""); },
+    mutationFn: () => unwrap(api.post(`/finance/invoices/${pay!.id}/pay`, { amount: Number(amount), pphAmount: Number(pph) || 0 })),
+    onSuccess: () => { qc.invalidateQueries({ queryKey: ["invoices"] }); qc.invalidateQueries({ queryKey: ["dashboard"] }); setPay(null); setAmount(""); setPph(""); setError(""); },
     onError: (e) => setError(apiError(e)),
   });
   const doPayBill = useMutation({
-    mutationFn: () => unwrap(api.post(`/finance/bills/${payBill!.id}/pay`, { amount: Number(amount) })),
-    onSuccess: () => { qc.invalidateQueries({ queryKey: ["bills"] }); qc.invalidateQueries({ queryKey: ["dashboard"] }); setPayBill(null); setAmount(""); setError(""); },
+    mutationFn: () => unwrap(api.post(`/finance/bills/${payBill!.id}/pay`, { amount: Number(amount), pphAmount: Number(pph) || 0 })),
+    onSuccess: () => { qc.invalidateQueries({ queryKey: ["bills"] }); qc.invalidateQueries({ queryKey: ["dashboard"] }); setPayBill(null); setAmount(""); setPph(""); setError(""); },
     onError: (e) => setError(apiError(e)),
   });
 
@@ -55,7 +56,7 @@ export default function Receivables() {
                     <td className="px-4 py-3 text-right whitespace-nowrap">
                       <Button variant="ghost" onClick={() => window.open(`/cetak/faktur/${inv.id}`, "_blank")}>🖨️ Faktur</Button>
                       {Number(inv.paidAmount) > 0 && <Button variant="ghost" onClick={() => window.open(`/cetak/kuitansi/${inv.id}`, "_blank")}>Kuitansi</Button>}
-                      {inv.status !== "PAID" && <Button variant="ghost" onClick={() => { setPay(inv); setAmount(String(sisa)); setError(""); }}>Bayar</Button>}
+                      {inv.status !== "PAID" && <Button variant="ghost" onClick={() => { setPay(inv); setAmount(String(sisa)); setPph(""); setError(""); }}>Bayar</Button>}
                     </td>
                   </tr>
                 );
@@ -81,7 +82,7 @@ export default function Receivables() {
                   <td className="px-4 py-3 font-medium">{fmtIDR(sisa)}</td>
                   <td className="px-4 py-3"><Badge value={b.status} /></td>
                   <td className="px-4 py-3 text-right">
-                    {b.status !== "PAID" && sisa > 0 && <Button variant="ghost" onClick={() => { setPayBill(b); setAmount(String(sisa)); setError(""); }}>Bayar</Button>}
+                    {b.status !== "PAID" && sisa > 0 && <Button variant="ghost" onClick={() => { setPayBill(b); setAmount(String(sisa)); setPph(""); setError(""); }}>Bayar</Button>}
                   </td>
                 </tr>
                 );
@@ -95,7 +96,9 @@ export default function Receivables() {
         <Modal title={`Bayar Hutang ${payBill.number}`} onClose={() => setPayBill(null)}>
           <div className="space-y-3">
             <p className="text-sm text-slate-500">Vendor: <b>{payBill.vendor.name}</b> · Sisa hutang: <b>{fmtIDR(Number(payBill.total) - Number(payBill.paidAmount) - Number((payBill as any).debitedAmount ?? 0))}</b></p>
-            <Field label="Jumlah Bayar"><Input type="number" value={amount} onChange={(e) => setAmount(e.target.value)} /></Field>
+            <Field label="Jumlah Bayar (bruto)"><Input type="number" value={amount} onChange={(e) => setAmount(e.target.value)} /></Field>
+            <Field label="Potong PPh 23 (opsional)"><Input type="number" value={pph} onChange={(e) => setPph(e.target.value)} placeholder="0" /></Field>
+            {Number(pph) > 0 && <p className="text-xs text-slate-500">Kas keluar: <b>{fmtIDR(Number(amount) - Number(pph))}</b> · Hutang PPh23: {fmtIDR(Number(pph))}</p>}
             <p className="text-[11px] text-slate-400">Jurnal otomatis: Dr Hutang Usaha / Cr Kas.</p>
             {error && <div className="text-sm text-red-600 bg-red-50 rounded-lg px-3 py-2">{error}</div>}
             <div className="flex justify-end gap-2">
@@ -110,7 +113,9 @@ export default function Receivables() {
         <Modal title={`Bayar Faktur ${pay.number}`} onClose={() => setPay(null)}>
           <div className="space-y-3">
             <p className="text-sm text-slate-500">Sisa tagihan: <b>{fmtIDR(Number(pay.total) - Number(pay.paidAmount) - Number(pay.creditedAmount ?? 0))}</b></p>
-            <Field label="Jumlah Bayar"><Input type="number" value={amount} onChange={(e) => setAmount(e.target.value)} /></Field>
+            <Field label="Jumlah Diterima (bruto)"><Input type="number" value={amount} onChange={(e) => setAmount(e.target.value)} /></Field>
+            <Field label="Dipotong PPh 23 oleh pelanggan (opsional)"><Input type="number" value={pph} onChange={(e) => setPph(e.target.value)} placeholder="0" /></Field>
+            {Number(pph) > 0 && <p className="text-xs text-slate-500">Kas masuk: <b>{fmtIDR(Number(amount) - Number(pph))}</b> · Kredit pajak PPh23: {fmtIDR(Number(pph))}</p>}
             {error && <div className="text-sm text-red-600 bg-red-50 rounded-lg px-3 py-2">{error}</div>}
             <div className="flex justify-end gap-2">
               <Button variant="secondary" onClick={() => setPay(null)}>Batal</Button>

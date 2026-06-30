@@ -4,6 +4,7 @@ import { prisma } from "../lib/prisma.js";
 import { ok, asyncHandler, ApiError } from "../lib/http.js";
 import { nextDocNumber } from "../lib/sequence.js";
 import { getPpnRate } from "../lib/settings.js";
+import { resolvePrice } from "../services/pricing.js";
 import { audit } from "../lib/audit.js";
 
 const router = Router();
@@ -30,7 +31,14 @@ router.post(
   "/",
   asyncHandler(async (req, res) => {
     const input = createSchema.parse(req.body);
-    const lines = input.items.map((i) => ({ productId: i.productId, qty: i.qty, price: i.price, subtotal: i.qty * i.price }));
+    // Penegakan price-list (sama seperti Sales Order): hanya sales.price.override boleh harga manual.
+    const cust = await prisma.customer.findUnique({ where: { id: input.customerId }, select: { channel: true } });
+    const canOverride = req.user?.role === "admin" || (req.user?.permissions ?? []).includes("sales.price.override");
+    const lines = [];
+    for (const i of input.items) {
+      const price = canOverride ? i.price : (await resolvePrice(i.productId, cust?.channel ?? null, i.qty)).price;
+      lines.push({ productId: i.productId, qty: i.qty, price, subtotal: i.qty * price });
+    }
     const subtotal = lines.reduce((s, i) => s + i.subtotal, 0);
     const discount = Math.min(input.discount, subtotal);
     const taxAmount = input.withTax ? (subtotal - discount) * (await getPpnRate()) : 0;

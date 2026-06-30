@@ -13,7 +13,7 @@ import { getPpnRate, getSettings } from "../lib/settings.js";
 import { consumeCost } from "../services/valuation.js";
 import { resolvePrice } from "../services/pricing.js";
 import { computeBonuses } from "../services/promo.js";
-import { branchWarehouseIds } from "../lib/scope.js";
+import { branchWarehouseIds, assertBranchWarehouse } from "../lib/scope.js";
 import { audit } from "../lib/audit.js";
 
 const router = Router();
@@ -99,6 +99,7 @@ router.post(
   "/orders",
   asyncHandler(async (req, res) => {
     const input = createSchema.parse(req.body);
+    await assertBranchWarehouse(req, input.warehouseId);
     const products = await prisma.product.findMany({ where: { id: { in: input.items.map((i) => i.productId) } } });
     if (products.length !== new Set(input.items.map((i) => i.productId)).size) {
       throw ApiError.badRequest("Produk tidak valid");

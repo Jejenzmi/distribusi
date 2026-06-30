@@ -1,19 +1,23 @@
 import { Router } from "express";
 import { prisma } from "../lib/prisma.js";
 import { ok, asyncHandler } from "../lib/http.js";
+import { branchWarehouseIds } from "../lib/scope.js";
 
 const router = Router();
 
 /** Advanced BI: tren penjualan, top produk, per-channel, AR aging, perputaran stok. */
 router.get(
   "/analytics",
-  asyncHandler(async (_req, res) => {
+  asyncHandler(async (req, res) => {
+    // Isolasi cabang: BI ikut difilter ke gudang/pelanggan cabang user (admin lihat semua).
+    const bIds = await branchWarehouseIds(req);
+    const whIn = bIds ? { in: bIds } : undefined;
     const [invoices, soItems, customers, stock, bills] = await Promise.all([
-      prisma.invoice.findMany({ include: { salesOrder: true } }),
-      prisma.salesOrderItem.findMany({ include: { product: true, order: { include: { customer: true } } } }),
-      prisma.customer.findMany(),
-      prisma.stockBalance.findMany({ include: { product: true } }),
-      prisma.bill.findMany(),
+      prisma.invoice.findMany({ where: bIds ? { salesOrder: { warehouseId: whIn } } : {}, include: { salesOrder: true } }),
+      prisma.salesOrderItem.findMany({ where: bIds ? { order: { warehouseId: whIn } } : {}, include: { product: true, order: { include: { customer: true } } } }),
+      prisma.customer.findMany({ where: bIds ? { branchId: req.user!.branchId } : {} }),
+      prisma.stockBalance.findMany({ where: bIds ? { warehouseId: whIn } : {}, include: { product: true } }),
+      prisma.bill.findMany({ where: bIds ? { purchaseOrder: { warehouseId: whIn } } : {} }),
     ]);
 
     // Tren penjualan per bulan (dari faktur) + tren COGS approx

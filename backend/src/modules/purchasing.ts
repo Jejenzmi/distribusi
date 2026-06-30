@@ -2,7 +2,7 @@ import { Router } from "express";
 import { z } from "zod";
 import { prisma } from "../lib/prisma.js";
 import { ok, asyncHandler, ApiError } from "../lib/http.js";
-import { branchWarehouseIds } from "../lib/scope.js";
+import { branchWarehouseIds, assertBranchWarehouse } from "../lib/scope.js";
 import { nextDocNumber } from "../lib/sequence.js";
 import { moveStock } from "../services/inventory.js";
 import { postJournal, ACC } from "../services/accounting.js";
@@ -61,6 +61,7 @@ router.post(
   "/orders",
   asyncHandler(async (req, res) => {
     const input = createSchema.parse(req.body);
+    await assertBranchWarehouse(req, input.warehouseId);
     const lines = [];
     for (const i of input.items) {
       const qtyBase = i.qty * (await factorToBase(prisma, i.productId, i.uomId));

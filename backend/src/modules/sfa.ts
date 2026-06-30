@@ -481,25 +481,62 @@ router.post(
   }),
 );
 
-// Saran reorder dari cek stok terakhir di outlet (menghubungkan VisitStockCheck → order).
+// Saran reorder dari cek stok terakhir + target stok outlet (par level).
 router.get(
   "/customers/:id/stock-suggestion",
   asyncHandler(async (req, res) => {
-    const checks = await prisma.visitStockCheck.findMany({
-      where: { visitPlan: { customerId: req.params.id } },
-      include: { product: { select: { name: true, sku: true, salePrice: true, minStock: true } } },
-      orderBy: { createdAt: "desc" },
-      take: 100,
-    });
+    const [checks, targets] = await Promise.all([
+      prisma.visitStockCheck.findMany({
+        where: { visitPlan: { customerId: req.params.id } },
+        include: { product: { select: { name: true, sku: true, salePrice: true, minStock: true } } },
+        orderBy: { createdAt: "desc" },
+        take: 100,
+      }),
+      prisma.outletStockTarget.findMany({ where: { customerId: req.params.id } }),
+    ]);
+    const targetMap = new Map(targets.map((t) => [t.productId, Number(t.targetQty)]));
     const seen = new Set<string>();
     const out: any[] = [];
     for (const c of checks) {
       if (seen.has(c.productId)) continue;
       seen.add(c.productId);
       const lastQty = Number(c.qty);
-      out.push({ productId: c.productId, name: c.product.name, sku: c.product.sku, lastQty, salePrice: Number(c.product.salePrice), low: lastQty <= Number(c.product.minStock), checkedAt: c.createdAt });
+      const target = targetMap.get(c.productId) ?? null;
+      // Saran qty = (target - stok rak) bila ada target; jika tidak, isi minimal saat stok rendah.
+      const suggestedQty = target != null ? Math.max(0, target - lastQty) : (lastQty <= Number(c.product.minStock) ? Math.max(1, Number(c.product.minStock) - lastQty) : 0);
+      out.push({ productId: c.productId, name: c.product.name, sku: c.product.sku, lastQty, target, suggestedQty, salePrice: Number(c.product.salePrice), low: target != null ? lastQty < target : lastQty <= Number(c.product.minStock), checkedAt: c.createdAt });
     }
     ok(res, out);
+  }),
+);
+
+// Target stok (par level) per outlet — dasar saran reorder.
+router.get(
+  "/customers/:id/targets",
+  asyncHandler(async (req, res) => {
+    const rows = await prisma.outletStockTarget.findMany({ where: { customerId: req.params.id }, include: { product: { select: { name: true, sku: true } } }, orderBy: { createdAt: "asc" } });
+    ok(res, rows);
+  }),
+);
+router.put(
+  "/customers/:id/targets",
+  requirePermission("sfa.plan.write"),
+  asyncHandler(async (req, res) => {
+    const { productId, targetQty } = z.object({ productId: z.string().min(1), targetQty: z.coerce.number().min(0) }).parse(req.body);
+    const row = await prisma.outletStockTarget.upsert({
+      where: { customerId_productId: { customerId: req.params.id, productId } },
+      create: { customerId: req.params.id, productId, targetQty },
+      update: { targetQty },
+    });
+    ok(res, row);
+  }),
+);
+router.delete(
+  "/targets/:id",
+  requirePermission("sfa.plan.write"),
+  asyncHandler(async (req, res) => {
+    await prisma.outletStockTarget.delete({ where: { id: req.params.id } });
+    ok(res, {});
   }),
 );
 

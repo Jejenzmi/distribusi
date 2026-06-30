@@ -4,7 +4,7 @@ import { prisma } from "../lib/prisma.js";
 import { ok, asyncHandler, ApiError } from "../lib/http.js";
 import { branchWarehouseIds } from "../lib/scope.js";
 import { crudRouter } from "../lib/crud.js";
-import { postJournal, ACC } from "../services/accounting.js";
+import { postJournal, ACC, ensureAccount } from "../services/accounting.js";
 import { audit } from "../lib/audit.js";
 
 const router = Router();
@@ -125,19 +125,19 @@ router.get(
 router.post(
   "/invoices/:id/pay",
   asyncHandler(async (req, res) => {
-    const amount = z.object({ amount: z.coerce.number().positive() }).parse(req.body).amount;
+    const { amount, pphAmount } = z.object({ amount: z.coerce.number().positive(), pphAmount: z.coerce.number().min(0).default(0) }).parse(req.body);
     const inv = await prisma.invoice.findUnique({ where: { id: req.params.id } });
     if (!inv) throw ApiError.notFound("Invoice not found");
-    const paid = Number(inv.paidAmount) + amount;
+    if (pphAmount >= amount) throw ApiError.badRequest("PPh tidak boleh ≥ nominal");
+    const paid = Number(inv.paidAmount) + amount; // AR lunas penuh (kas + kredit pajak)
     const status = paid >= Number(inv.total) ? "PAID" : "PARTIAL";
     const updated = await prisma.$transaction(async (tx) => {
       const u = await tx.invoice.update({ where: { id: inv.id }, data: { paidAmount: paid, status } });
-      // Penerimaan piutang: Dr Kas / Cr Piutang Usaha.
-      await postJournal(tx, {
-        memo: `Pembayaran piutang ${inv.number}`,
-        refType: "AR_PAYMENT", refId: inv.id,
-        lines: [{ accountCode: ACC.CASH, debit: amount }, { accountCode: ACC.AR, credit: amount }],
-      });
+      // Penerimaan piutang: Dr Kas (neto) + Dr PPh23 Dibayar Dimuka (dipotong pelanggan) / Cr Piutang.
+      if (pphAmount > 0) await ensureAccount(tx, ACC.WHT_PREPAID, "PPh 23 Dibayar Dimuka", "ASSET");
+      const lines: any[] = [{ accountCode: ACC.CASH, debit: amount - pphAmount }, { accountCode: ACC.AR, credit: amount }];
+      if (pphAmount > 0) lines.splice(1, 0, { accountCode: ACC.WHT_PREPAID, debit: pphAmount });
+      await postJournal(tx, { memo: `Pembayaran piutang ${inv.number}${pphAmount > 0 ? " (dipotong PPh23)" : ""}`, refType: "AR_PAYMENT", refId: inv.id, lines });
       return u;
     });
     await audit({ userId: req.user?.sub, action: "PAY", entity: "Invoice", entityId: inv.id, after: updated, ip: req.ip });
@@ -159,20 +159,21 @@ router.get(
 router.post(
   "/bills/:id/pay",
   asyncHandler(async (req, res) => {
-    const amount = z.object({ amount: z.coerce.number().positive() }).parse(req.body).amount;
+    const { amount, pphAmount } = z.object({ amount: z.coerce.number().positive(), pphAmount: z.coerce.number().min(0).default(0) }).parse(req.body);
     const bill = await prisma.bill.findUnique({ where: { id: req.params.id }, include: { vendor: true } });
     if (!bill) throw ApiError.notFound("Tagihan tidak ditemukan");
+    if (pphAmount >= amount) throw ApiError.badRequest("PPh tidak boleh ≥ nominal");
     const outstanding = Number(bill.total) - Number(bill.paidAmount) - Number(bill.debitedAmount);
     if (amount > outstanding + 0.001) throw ApiError.badRequest(`Melebihi sisa hutang (Rp ${outstanding.toLocaleString("id-ID")})`);
     const paid = Number(bill.paidAmount) + amount;
     const status = paid + Number(bill.debitedAmount) >= Number(bill.total) - 0.001 ? "PAID" : "PARTIAL";
     const updated = await prisma.$transaction(async (tx) => {
       const u = await tx.bill.update({ where: { id: bill.id }, data: { paidAmount: paid, status } });
-      await postJournal(tx, {
-        memo: `Pembayaran hutang ${bill.number} ke ${bill.vendor.name}`,
-        refType: "AP_PAYMENT", refId: bill.id,
-        lines: [{ accountCode: ACC.AP, debit: amount }, { accountCode: ACC.CASH, credit: amount }],
-      });
+      // Dr Hutang (penuh) / Cr Kas (neto) + Cr Hutang PPh23 (dipotong dari vendor jasa).
+      if (pphAmount > 0) await ensureAccount(tx, ACC.WHT_PAYABLE, "Hutang PPh 23", "LIABILITY");
+      const lines: any[] = [{ accountCode: ACC.AP, debit: amount }, { accountCode: ACC.CASH, credit: amount - pphAmount }];
+      if (pphAmount > 0) lines.push({ accountCode: ACC.WHT_PAYABLE, credit: pphAmount });
+      await postJournal(tx, { memo: `Pembayaran hutang ${bill.number} ke ${bill.vendor.name}${pphAmount > 0 ? " (potong PPh23)" : ""}`, refType: "AP_PAYMENT", refId: bill.id, lines });
       return u;
     });
     await audit({ userId: req.user?.sub, action: "PAY", entity: "Bill", entityId: bill.id, after: updated, ip: req.ip });

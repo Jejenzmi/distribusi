@@ -2,7 +2,7 @@ import { Router } from "express";
 import { z } from "zod";
 import { prisma } from "../lib/prisma.js";
 import { ok, asyncHandler, ApiError } from "../lib/http.js";
-import { branchWarehouseIds } from "../lib/scope.js";
+import { branchWarehouseIds, assertBranchWarehouse } from "../lib/scope.js";
 import { moveStock } from "../services/inventory.js";
 import { addCostLayer, consumeCost } from "../services/valuation.js";
 import { postJournal, ACC } from "../services/accounting.js";
@@ -243,7 +243,8 @@ router.post(
   "/adjust",
   asyncHandler(async (req, res) => {
     const input = adjustSchema.parse(req.body);
-    const method = (await getSettings()).inventoryMethod as "FIFO" | "LIFO" | "AVERAGE";
+    await assertBranchWarehouse(req, input.warehouseId);
+    const method = (await getSettings()).inventoryMethod as "FIFO" | "AVERAGE";
     const after = await prisma.$transaction(async (tx) => {
       const prod = await tx.product.findUnique({ where: { id: input.productId } });
       const unitCost = Number(prod?.costPrice ?? 0);
