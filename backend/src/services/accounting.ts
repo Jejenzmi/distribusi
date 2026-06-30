@@ -5,6 +5,7 @@ import { ApiError } from "../lib/http.js";
 /** Account codes used by automatic posting (must exist in COA seed). */
 export const ACC = {
   CASH: "1-1000",
+  CASH_SALESMAN: "1-1100", // Kas di Tangan Salesman (titipan tagihan sebelum disetor)
   AR: "1-1200", // Piutang Usaha
   INVENTORY: "1-1300",
   AP: "2-1000", // Hutang Usaha

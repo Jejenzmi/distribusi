@@ -49,10 +49,19 @@ router.post(
     const input = userSchema.parse(req.body);
     if (!input.password) throw ApiError.badRequest("Password wajib diisi (min 6 karakter)");
     if (await prisma.user.findUnique({ where: { username: input.username } })) throw ApiError.badRequest("Username sudah dipakai");
+    // Jika role = salesman, buat & tautkan entitas Salesman otomatis (agar SFA langsung berfungsi).
+    const role = await prisma.role.findUnique({ where: { id: input.roleId } });
+    let salesmanId: string | undefined;
+    if (role?.name === "salesman") {
+      const n = await prisma.salesman.count();
+      const code = `SLS-${String(n + 1).padStart(4, "0")}`;
+      const sm = await prisma.salesman.create({ data: { code, name: input.fullName, phone: input.phone, supervisorId: input.supervisorId || null } });
+      salesmanId = sm.id;
+    }
     const u = await prisma.user.create({
       data: {
         username: input.username, fullName: input.fullName, email: input.email || null, phone: input.phone, address: input.address,
-        position: input.position, roleId: input.roleId, branchId: input.branchId || null,
+        position: input.position, roleId: input.roleId, branchId: input.branchId || null, salesmanId,
         passwordHash: await bcrypt.hash(input.password, 10), isActive: input.isActive ?? true,
       },
     });

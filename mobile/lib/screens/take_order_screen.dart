@@ -1,5 +1,6 @@
 import 'package:flutter/material.dart';
 import '../api.dart';
+import '../auth.dart';
 import '../util.dart';
 
 /// Sales/SFA: buat Sales Order langsung dari lapangan (taking order).
@@ -56,7 +57,7 @@ class _TakeOrderScreenState extends State<TakeOrderScreen> {
     if (items.isEmpty) { setState(() => _error = 'Tambahkan minimal 1 produk'); return; }
     setState(() { _saving = true; _error = null; });
     try {
-      final so = await Api.post('/sales/orders', body: {'customerId': _customerId, 'warehouseId': _warehouseId, 'withTax': _withTax, 'items': items});
+      final so = await Api.post('/sales/orders', body: {'customerId': _customerId, 'warehouseId': _warehouseId, 'withTax': _withTax, if (auth.user?['salesmanId'] != null) 'salesmanId': auth.user!['salesmanId'], 'items': items});
       if (mounted) {
         ScaffoldMessenger.of(context).showSnackBar(SnackBar(content: Text('Order ${(so as Map)['number']} dibuat (DRAFT)')));
         Navigator.pop(context, true);

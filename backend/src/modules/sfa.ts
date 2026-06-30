@@ -7,7 +7,7 @@ import { requirePermission } from "../middleware/auth.js";
 import { putObject, getObjectStream, storageEnabled } from "../services/storage.js";
 import { getSettings } from "../lib/settings.js";
 import { notify } from "../services/notify.js";
-import { postJournal, ACC } from "../services/accounting.js";
+import { postJournal, ACC, ensureAccount } from "../services/accounting.js";
 import { audit } from "../lib/audit.js";
 
 /** Kirim notifikasi ke user salesman (jika ter-link). */
@@ -504,14 +504,17 @@ router.post(
     const outstanding = Number(inv.total) - Number(inv.paidAmount) - Number(inv.creditedAmount);
     if (input.amount > outstanding + 0.01) throw ApiError.badRequest(`Nominal melebihi sisa tagihan (Rp ${outstanding.toLocaleString("id-ID")})`);
     const own = ownSalesman(req);
+    // Tunai → ditahan di "Kas di Tangan Salesman" sampai disetor; transfer/giro → langsung ke kas/bank.
+    const debitAcc = input.method === "CASH" ? ACC.CASH_SALESMAN : ACC.CASH;
     const result = await prisma.$transaction(async (tx) => {
+      if (input.method === "CASH") await ensureAccount(tx, ACC.CASH_SALESMAN, "Kas di Tangan Salesman", "ASSET");
       const paid = Number(inv.paidAmount) + input.amount;
       const status = paid >= Number(inv.total) - Number(inv.creditedAmount) ? "PAID" : "PARTIAL";
       await tx.invoice.update({ where: { id: inv.id }, data: { paidAmount: paid, status } });
       await postJournal(tx, {
         memo: `Penagihan lapangan ${inv.number} (${input.method})`,
         refType: "AR_PAYMENT", refId: inv.id,
-        lines: [{ accountCode: ACC.CASH, debit: input.amount }, { accountCode: ACC.AR, credit: input.amount }],
+        lines: [{ accountCode: debitAcc, debit: input.amount }, { accountCode: ACC.AR, credit: input.amount }],
       });
       return tx.sfaCollection.create({ data: { invoiceId: inv.id, customerId: inv.customerId, salesmanId: own, visitPlanId: input.visitPlanId, amount: input.amount, method: input.method, collectedById: req.user?.sub } });
     });
@@ -551,10 +554,24 @@ router.post(
     const own = ownSalesman(req);
     if (!own || own === "__none__") throw ApiError.badRequest("Akun salesman belum ter-link data salesman");
     const { lat, lng, depositAmount, note } = z.object({ lat: z.coerce.number().optional(), lng: z.coerce.number().optional(), depositAmount: z.coerce.number().min(0).default(0), note: z.string().optional() }).parse(req.body);
-    const s = await prisma.workSession.upsert({
-      where: { salesmanId_workDate: { salesmanId: own, workDate: today0() } },
-      create: { salesmanId: own, workDate: today0(), endAt: new Date(), endLat: lat, endLng: lng, depositAmount, note },
-      update: { endAt: new Date(), endLat: lat, endLng: lng, depositAmount, note },
+    const prev = await prisma.workSession.findUnique({ where: { salesmanId_workDate: { salesmanId: own, workDate: today0() } } });
+    const s = await prisma.$transaction(async (tx) => {
+      const sess = await tx.workSession.upsert({
+        where: { salesmanId_workDate: { salesmanId: own, workDate: today0() } },
+        create: { salesmanId: own, workDate: today0(), endAt: new Date(), endLat: lat, endLng: lng, depositAmount, note },
+        update: { endAt: new Date(), endLat: lat, endLng: lng, depositAmount, note },
+      });
+      // Setoran memindahkan uang dari Kas Salesman ke Kas/Bank — jurnal hanya pada penyetoran pertama.
+      const delta = depositAmount - Number(prev?.depositAmount ?? 0);
+      if (delta > 0) {
+        await ensureAccount(tx, ACC.CASH_SALESMAN, "Kas di Tangan Salesman", "ASSET");
+        await postJournal(tx, {
+          memo: `Setoran kas salesman ${sess.id}`,
+          refType: "CASH_DEPOSIT", refId: sess.id,
+          lines: [{ accountCode: ACC.CASH, debit: delta }, { accountCode: ACC.CASH_SALESMAN, credit: delta }],
+        });
+      }
+      return sess;
     });
     ok(res, s);
   }),
@@ -568,7 +585,7 @@ router.get(
   asyncHandler(async (req, res) => {
     const r = dayRange(req.query.date as string | undefined);
     const [cols, sessions] = await Promise.all([
-      prisma.sfaCollection.findMany({ where: { createdAt: { gte: r.gte, lt: r.lt } } }),
+      prisma.sfaCollection.findMany({ where: { createdAt: { gte: r.gte, lt: r.lt }, method: "CASH" } }), // hanya tunai yang perlu disetor fisik
       prisma.workSession.findMany({ where: { workDate: { gte: r.gte, lt: r.lt } }, include: { salesman: { select: { name: true } } } }),
     ]);
     const agg = new Map<string, { name: string; collection: number; deposit: number; sessions: number }>();
