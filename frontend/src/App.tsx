@@ -4,6 +4,7 @@ import Layout from "./components/Layout";
 import Login from "./pages/Login";
 import Dashboard from "./pages/Dashboard";
 import Products from "./pages/Products";
+import PriceList from "./pages/PriceList";
 import Customers from "./pages/Customers";
 import Vendors from "./pages/Vendors";
 import Principals from "./pages/Principals";
@@ -61,6 +62,7 @@ export default function App() {
       >
         <Route path="/" element={<Dashboard />} />
         <Route path="/products" element={<Products />} />
+        <Route path="/price-list" element={<PriceList />} />
         <Route path="/customers" element={<Customers />} />
         <Route path="/vendors" element={<Vendors />} />
         <Route path="/principals" element={<Principals />} />

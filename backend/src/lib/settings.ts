@@ -12,6 +12,8 @@ function load() {
 
 export async function getSettings() {
   if (!cache) cache = await load();
+  // LIFO sudah ditiadakan (tak diakui PSAK) — petakan nilai lama ke AVERAGE.
+  if (cache.inventoryMethod === "LIFO") cache.inventoryMethod = "AVERAGE";
   return cache;
 }
 

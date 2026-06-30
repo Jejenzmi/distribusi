@@ -63,6 +63,15 @@ export default function Sales() {
   function pickProduct(i: number, productId: string) {
     const p = products.data?.find((x) => x.id === productId);
     setLine(i, { productId, price: p ? Number(p.salePrice) : 0 });
+    resolvePrice(i, productId, lines[i]?.qty ?? 1);
+  }
+  // Autofill harga dari price-list (channel outlet + tier qty).
+  async function resolvePrice(i: number, productId: string, qty: number, cust: string = customerId) {
+    if (!productId || !cust) return;
+    try {
+      const r = await unwrap<{ price: number }>(api.get(`/sales/price?productId=${productId}&customerId=${cust}&qty=${qty}`));
+      setLines((ls) => ls.map((l, idx) => (idx === i ? { ...l, price: r.price } : l)));
+    } catch { /* fallback harga produk */ }
   }
   const subtotal = lines.reduce((s, l) => s + l.qty * l.price, 0);
   const disc = Math.min(discount, subtotal);
@@ -115,7 +124,7 @@ export default function Sales() {
           <div className="space-y-3">
             <div className="grid grid-cols-2 gap-3">
               <Field label="Pelanggan *">
-                <Select value={customerId} onChange={(e) => setCustomerId(e.target.value)}>
+                <Select value={customerId} onChange={(e) => { setCustomerId(e.target.value); lines.forEach((l, i) => l.productId && resolvePrice(i, l.productId, l.qty, e.target.value)); }}>
                   <option value="">— pilih —</option>
                   {customers.map((c) => <option key={c.value} value={c.value}>{c.label}</option>)}
                 </Select>
@@ -143,7 +152,7 @@ export default function Sales() {
                     <option value="">— produk —</option>
                     {products.data?.map((p) => <option key={p.id} value={p.id}>{p.name}</option>)}
                   </Select>
-                  <Input className="w-16" type="number" value={l.qty} onChange={(e) => setLine(i, { qty: Number(e.target.value) })} />
+                  <Input className="w-16" type="number" value={l.qty} onChange={(e) => { const q = Number(e.target.value); setLine(i, { qty: q }); if (l.productId) resolvePrice(i, l.productId, q); }} />
                   <Input className="w-28" type="number" value={l.price} onChange={(e) => setLine(i, { price: Number(e.target.value) })} />
                   <UomSelect productId={l.productId} value={l.uomId ?? ""} onChange={(u) => setLine(i, { uomId: u })} className="w-24" />
                   <button onClick={() => setLines(lines.filter((_, idx) => idx !== i))} className="text-red-400 hover:text-red-600 px-1">×</button>

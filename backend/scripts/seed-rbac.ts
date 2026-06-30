@@ -13,6 +13,7 @@ const PERMISSIONS = [
   "reports.read",
   "finance.correction.approve", "purchasing.requisition.approve",
   "sfa.plan.write", // SPV menyusun rencana kunjungan
+  "modules.advanced", // modul lanjutan (WMS bin, Penawaran, CRM, Legal, Risk) — admin saja (bypass)
   "admin.users.read", "admin.users.write", "admin.audit.read",
 ];
 

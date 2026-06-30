@@ -31,7 +31,7 @@ const schema = z.object({
   director: z.string().default(""),
   businessField: z.string().default(""),
   ppnRate: z.coerce.number().min(0).max(1), // 0.11 = 11%
-  inventoryMethod: z.enum(["FIFO", "LIFO", "AVERAGE"]).default("AVERAGE"),
+  inventoryMethod: z.enum(["FIFO", "AVERAGE"]).default("AVERAGE"),
   visitRadiusMeters: z.coerce.number().int().min(10).max(5000).default(100),
   fiscalYearStartMonth: z.coerce.number().int().min(1).max(12).default(1),
   bookOpenDay: z.coerce.number().int().min(1).max(28).default(1),

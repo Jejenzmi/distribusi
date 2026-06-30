@@ -36,6 +36,15 @@ class _TakeOrderScreenState extends State<TakeOrderScreen> {
   double get _subtotal => _lines.fold(0, (s, l) => s + l.qty * l.price);
   double get _total => _subtotal + (_withTax ? _subtotal * 0.11 : 0);
 
+  // Autofill harga dari price-list (per channel outlet + tier qty).
+  Future<void> _resolvePrice(_OrderLine l) async {
+    if (l.productId == null || _customerId == null) return;
+    try {
+      final d = await Api.get('/sales/price', query: {'productId': l.productId!, 'customerId': _customerId!, 'qty': l.qty.toString()});
+      if (mounted) setState(() => l.price = double.tryParse('${d['price']}') ?? l.price);
+    } catch (_) {}
+  }
+
   Future<void> _save() async {
     if (_customerId == null || _warehouseId == null) { setState(() => _error = 'Pilih pelanggan & gudang'); return; }
     final items = _lines.where((l) => l.productId != null && l.qty > 0).map((l) => {'productId': l.productId, 'qty': l.qty, 'price': l.price}).toList();
@@ -60,7 +69,7 @@ class _TakeOrderScreenState extends State<TakeOrderScreen> {
           DropdownButtonFormField<String>(
             value: _customerId, isExpanded: true, decoration: const InputDecoration(labelText: 'Pelanggan *', border: OutlineInputBorder()),
             items: _customers.map((c) => DropdownMenuItem(value: c['id'] as String, child: Text(c['name'], overflow: TextOverflow.ellipsis))).toList(),
-            onChanged: (v) => setState(() => _customerId = v),
+            onChanged: (v) { setState(() => _customerId = v); for (final l in _lines) { _resolvePrice(l); } },
           ),
           const SizedBox(height: 10),
           DropdownButtonFormField<String>(
@@ -90,10 +99,10 @@ class _TakeOrderScreenState extends State<TakeOrderScreen> {
         Expanded(flex: 3, child: DropdownButtonFormField<String>(
           value: l.productId, isExpanded: true, isDense: true, decoration: const InputDecoration(border: OutlineInputBorder(), contentPadding: EdgeInsets.symmetric(horizontal: 8, vertical: 8), hintText: 'Produk'),
           items: _products.map((p) => DropdownMenuItem(value: p['id'] as String, child: Text(p['name'], overflow: TextOverflow.ellipsis))).toList(),
-          onChanged: (v) => setState(() { l.productId = v; final p = _products.firstWhere((x) => x['id'] == v, orElse: () => null); if (p != null) l.price = double.tryParse('${p['salePrice']}') ?? 0; }),
+          onChanged: (v) { setState(() { l.productId = v; final p = _products.firstWhere((x) => x['id'] == v, orElse: () => null); if (p != null) l.price = double.tryParse('${p['salePrice']}') ?? 0; }); _resolvePrice(l); },
         )),
         const SizedBox(width: 6),
-        SizedBox(width: 56, child: TextFormField(initialValue: '${l.qty.toInt()}', keyboardType: TextInputType.number, decoration: const InputDecoration(border: OutlineInputBorder(), contentPadding: EdgeInsets.symmetric(horizontal: 8, vertical: 8), hintText: 'Qty'), onChanged: (v) => setState(() => l.qty = double.tryParse(v) ?? 0))),
+        SizedBox(width: 56, child: TextFormField(initialValue: '${l.qty.toInt()}', keyboardType: TextInputType.number, decoration: const InputDecoration(border: OutlineInputBorder(), contentPadding: EdgeInsets.symmetric(horizontal: 8, vertical: 8), hintText: 'Qty'), onChanged: (v) { setState(() => l.qty = double.tryParse(v) ?? 0); _resolvePrice(l); })),
         const SizedBox(width: 6),
         SizedBox(width: 84, child: TextFormField(controller: TextEditingController(text: l.price.toInt().toString())..selection = TextSelection.collapsed(offset: l.price.toInt().toString().length), keyboardType: TextInputType.number, decoration: const InputDecoration(border: OutlineInputBorder(), contentPadding: EdgeInsets.symmetric(horizontal: 8, vertical: 8), hintText: 'Harga'), onChanged: (v) => setState(() => l.price = double.tryParse(v) ?? 0))),
         IconButton(onPressed: () => setState(() { if (_lines.length > 1) _lines.removeAt(i); }), icon: const Icon(Icons.close, size: 18, color: Colors.red)),

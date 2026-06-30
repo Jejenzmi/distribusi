@@ -178,6 +178,7 @@ model Product {
   stock               StockBalance[]
   movements           StockMovement[]
   soItems             SalesOrderItem[]
+  prices              ProductPrice[]
   stockChecks         VisitStockCheck[]
   poItems             PurchaseOrderItem[]
   returnItems         SalesReturnItem[]
@@ -455,6 +456,20 @@ model VisitPlan {
 
   @@index([salesmanId, planDate])
   @@index([planDate, status])
+}
+
+// Daftar harga: per produk, per channel outlet, dengan jenjang minimal qty (tier).
+// Resolusi: pilih baris channel-spesifik dulu, lalu tier minQty terbesar yg ≤ qty pesan.
+model ProductPrice {
+  id        String   @id @default(cuid())
+  productId String
+  product   Product  @relation(fields: [productId], references: [id], onDelete: Cascade)
+  channel   String? // null = berlaku semua channel; selain itu: APOTEK|MINIMARKET|PASAR|GROSIR|...
+  minQty    Decimal  @default(1) @db.Decimal(18, 2) // tier: harga berlaku bila qty ≥ minQty
+  price     Decimal  @db.Decimal(18, 2) // harga per satuan dasar
+  createdAt DateTime @default(now())
+
+  @@index([productId, channel])
 }
 
 // Cek stok di outlet (shelf stock) saat kunjungan — info reorder.

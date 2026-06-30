@@ -9,7 +9,7 @@ interface Settings {
   companyName: string; npwp: string; address: string; city: string; province: string; postalCode: string;
   provinceCode?: string; regencyCode?: string; districtCode?: string; villageCode?: string;
   phone: string; email: string; website: string; director: string; businessField: string;
-  ppnRate: number; inventoryMethod: "FIFO" | "LIFO" | "AVERAGE"; visitRadiusMeters: number;
+  ppnRate: number; inventoryMethod: "FIFO" | "AVERAGE"; visitRadiusMeters: number;
   fiscalYearStartMonth: number; bookOpenDay: number; bookCloseDay: number; sopText: string;
 }
 
@@ -107,10 +107,9 @@ export default function SettingsPage() {
                   className="w-full px-3 py-2.5 rounded-xl border-2 border-slate-200 text-sm bg-white focus:outline-none focus:ring-4 focus:ring-teal-500/10 focus:border-teal-500 transition disabled:bg-slate-50">
                   <option value="AVERAGE">AVERAGE — Rata-rata Bergerak (disarankan, sesuai PSAK)</option>
                   <option value="FIFO">FIFO — Masuk Pertama Keluar Pertama (sesuai PSAK)</option>
-                  <option value="LIFO">LIFO — Masuk Terakhir Keluar Pertama</option>
                 </select>
               </Field>
-              <p className="text-xs text-slate-500 mt-2">Menentukan harga pokok (HPP) yang dibebankan saat penjualan, dari <b>lapisan biaya</b> tiap penerimaan barang. {form.inventoryMethod === "AVERAGE" ? "Rata-rata tertimbang stok berjalan." : form.inventoryMethod === "FIFO" ? "Stok lama (harga lama) keluar lebih dulu." : "Stok terbaru (harga baru) keluar lebih dulu — catatan: LIFO tidak diakui PSAK untuk laporan keuangan."}</p>
+              <p className="text-xs text-slate-500 mt-2">Menentukan harga pokok (HPP) yang dibebankan saat penjualan, dari <b>lapisan biaya</b> tiap penerimaan barang. {form.inventoryMethod === "AVERAGE" ? "Rata-rata tertimbang stok berjalan." : "Stok lama (harga lama) keluar lebih dulu."} <span className="text-slate-400">(LIFO ditiadakan — tidak diakui PSAK.)</span></p>
             </div>
 
             <div className="mt-5 pt-4 border-t border-slate-100">

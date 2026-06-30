@@ -5,8 +5,55 @@ import { crudRouter } from "../lib/crud.js";
 import { prisma } from "../lib/prisma.js";
 import { ok, asyncHandler, ApiError } from "../lib/http.js";
 import { putObject, getObjectStream, storageEnabled } from "../services/storage.js";
+import { requirePermission } from "../middleware/auth.js";
 
 const router = Router();
+
+// ── Daftar Harga (price-list per channel + tier qty) ──
+router.get(
+  "/product-prices",
+  asyncHandler(async (req, res) => {
+    const rows = await prisma.productPrice.findMany({
+      where: { productId: (req.query.productId as string) || undefined },
+      include: { product: { select: { name: true, sku: true, salePrice: true } } },
+      orderBy: [{ productId: "asc" }, { channel: "asc" }, { minQty: "asc" }],
+    });
+    ok(res, rows);
+  }),
+);
+const priceSchema = z.object({
+  productId: z.string().min(1),
+  channel: z.string().nullable().optional(),
+  minQty: z.coerce.number().positive().default(1),
+  price: z.coerce.number().nonnegative(),
+});
+router.post(
+  "/product-prices",
+  requirePermission("master.write"),
+  asyncHandler(async (req, res) => {
+    const i = priceSchema.parse(req.body);
+    const row = await prisma.productPrice.create({ data: { productId: i.productId, channel: i.channel || null, minQty: i.minQty, price: i.price } });
+    res.status(201);
+    ok(res, row);
+  }),
+);
+router.put(
+  "/product-prices/:id",
+  requirePermission("master.write"),
+  asyncHandler(async (req, res) => {
+    const i = priceSchema.partial().parse(req.body);
+    const row = await prisma.productPrice.update({ where: { id: req.params.id }, data: { channel: i.channel ?? null, minQty: i.minQty, price: i.price } });
+    ok(res, row);
+  }),
+);
+router.delete(
+  "/product-prices/:id",
+  requirePermission("master.write"),
+  asyncHandler(async (req, res) => {
+    await prisma.productPrice.delete({ where: { id: req.params.id } });
+    ok(res, {});
+  }),
+);
 const upload = multer({ storage: multer.memoryStorage(), limits: { fileSize: 8 * 1024 * 1024 } });
 
 // ── Foto outlet pelanggan (dari mobile) → MinIO ──

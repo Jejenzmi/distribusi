@@ -11,9 +11,26 @@ import { factorToBase } from "../lib/uom.js";
 import { notify } from "../services/notify.js";
 import { getPpnRate, getSettings } from "../lib/settings.js";
 import { consumeCost } from "../services/valuation.js";
+import { resolvePrice } from "../services/pricing.js";
 import { audit } from "../lib/audit.js";
 
 const router = Router();
+
+// Resolusi harga (price-list per channel + tier qty). Dipakai form order web & mobile.
+router.get(
+  "/price",
+  asyncHandler(async (req, res) => {
+    const productId = String(req.query.productId ?? "");
+    const qty = Number(req.query.qty ?? 1) || 1;
+    if (!productId) throw ApiError.badRequest("productId wajib");
+    let channel: string | null = (req.query.channel as string) || null;
+    if (!channel && req.query.customerId) {
+      const c = await prisma.customer.findUnique({ where: { id: String(req.query.customerId) }, select: { channel: true } });
+      channel = c?.channel ?? null;
+    }
+    ok(res, await resolvePrice(productId, channel, qty));
+  }),
+);
 
 const itemSchema = z.object({
   productId: z.string().min(1),
