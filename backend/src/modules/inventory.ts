@@ -2,6 +2,7 @@ import { Router } from "express";
 import { z } from "zod";
 import { prisma } from "../lib/prisma.js";
 import { ok, asyncHandler, ApiError } from "../lib/http.js";
+import { branchWarehouseIds } from "../lib/scope.js";
 import { moveStock } from "../services/inventory.js";
 import { addCostLayer, consumeCost } from "../services/valuation.js";
 import { postJournal, ACC } from "../services/accounting.js";
@@ -16,8 +17,9 @@ router.get(
   asyncHandler(async (req, res) => {
     const warehouseId = req.query.warehouseId as string | undefined;
     const lowOnly = req.query.low === "1";
+    const bIds = await branchWarehouseIds(req);
     const rows = await prisma.stockBalance.findMany({
-      where: { warehouseId: warehouseId || undefined },
+      where: { warehouseId: warehouseId || (bIds ? { in: bIds } : undefined) },
       include: { product: { include: { uom: true } }, warehouse: true },
       orderBy: { product: { name: "asc" } },
     });
@@ -36,8 +38,9 @@ router.get(
   "/movements",
   asyncHandler(async (req, res) => {
     const { productId, warehouseId } = req.query as Record<string, string>;
+    const bIds = await branchWarehouseIds(req);
     const rows = await prisma.stockMovement.findMany({
-      where: { productId: productId || undefined, warehouseId: warehouseId || undefined },
+      where: { productId: productId || undefined, warehouseId: warehouseId || (bIds ? { in: bIds } : undefined) },
       include: { product: true, warehouse: true },
       orderBy: { createdAt: "desc" },
       take: 200,
@@ -108,8 +111,9 @@ router.get(
     const days = Number(req.query.days ?? 90);
     const now = new Date();
     const horizon = new Date(now.getTime() + days * 86400000);
+    const bIds = await branchWarehouseIds(req);
     const layers = await prisma.costLayer.findMany({
-      where: { qtyRemaining: { gt: 0 }, expiryDate: { not: null, lte: horizon } },
+      where: { qtyRemaining: { gt: 0 }, expiryDate: { not: null, lte: horizon }, warehouseId: bIds ? { in: bIds } : undefined },
       orderBy: { expiryDate: "asc" },
     });
     const productIds = [...new Set(layers.map((l) => l.productId))];

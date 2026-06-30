@@ -2,6 +2,7 @@ import { Router } from "express";
 import { z } from "zod";
 import { prisma } from "../lib/prisma.js";
 import { ok, asyncHandler, ApiError } from "../lib/http.js";
+import { branchWarehouseIds } from "../lib/scope.js";
 import { nextDocNumber } from "../lib/sequence.js";
 import { moveStock } from "../services/inventory.js";
 import { postJournal, ACC } from "../services/accounting.js";
@@ -33,8 +34,9 @@ router.get(
   "/orders",
   asyncHandler(async (req, res) => {
     const status = req.query.status as string | undefined;
+    const bIds = await branchWarehouseIds(req);
     const rows = await prisma.purchaseOrder.findMany({
-      where: { status: (status as any) || undefined },
+      where: { status: (status as any) || undefined, warehouseId: bIds ? { in: bIds } : undefined },
       include: { vendor: true, items: true, bill: true },
       orderBy: { createdAt: "desc" },
       take: 100,

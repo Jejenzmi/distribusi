@@ -2,6 +2,7 @@ import { Router } from "express";
 import { z } from "zod";
 import { prisma } from "../lib/prisma.js";
 import { ok, asyncHandler, ApiError } from "../lib/http.js";
+import { branchWarehouseIds } from "../lib/scope.js";
 import { crudRouter } from "../lib/crud.js";
 import { postJournal, ACC } from "../services/accounting.js";
 import { audit } from "../lib/audit.js";
@@ -96,8 +97,10 @@ router.post(
 // ── AR invoices + payment ──
 router.get(
   "/invoices",
-  asyncHandler(async (_req, res) => {
+  asyncHandler(async (req, res) => {
+    const bIds = await branchWarehouseIds(req);
     const rows = await prisma.invoice.findMany({
+      where: bIds ? { salesOrder: { warehouseId: { in: bIds } } } : {},
       include: { customer: true },
       orderBy: { createdAt: "desc" },
       take: 100,
@@ -145,8 +148,9 @@ router.post(
 // ── AP bills ──
 router.get(
   "/bills",
-  asyncHandler(async (_req, res) => {
-    const rows = await prisma.bill.findMany({ include: { vendor: true }, orderBy: { createdAt: "desc" }, take: 100 });
+  asyncHandler(async (req, res) => {
+    const bIds = await branchWarehouseIds(req);
+    const rows = await prisma.bill.findMany({ where: bIds ? { purchaseOrder: { warehouseId: { in: bIds } } } : {}, include: { vendor: true }, orderBy: { createdAt: "desc" }, take: 100 });
     ok(res, rows);
   }),
 );

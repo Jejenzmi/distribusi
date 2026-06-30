@@ -3,6 +3,7 @@ import { z } from "zod";
 import multer from "multer";
 import { prisma } from "../lib/prisma.js";
 import { ok, asyncHandler, ApiError } from "../lib/http.js";
+import { branchWarehouseIds } from "../lib/scope.js";
 import { nextDocNumber } from "../lib/sequence.js";
 import { postJournal, ACC } from "../services/accounting.js";
 import { putObject, getObjectStream, storageEnabled } from "../services/storage.js";
@@ -17,8 +18,9 @@ router.get(
   "/shipments",
   asyncHandler(async (req, res) => {
     const status = req.query.status as string | undefined;
+    const bIds = await branchWarehouseIds(req);
     const rows = await prisma.shipment.findMany({
-      where: { status: (status as any) || undefined },
+      where: { status: (status as any) || undefined, ...(bIds ? { salesOrder: { warehouseId: { in: bIds } } } : {}) },
       include: { customer: true, salesOrder: { select: { number: true } } },
       orderBy: { createdAt: "desc" },
       take: 100,

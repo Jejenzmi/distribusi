@@ -13,6 +13,7 @@ import { getPpnRate, getSettings } from "../lib/settings.js";
 import { consumeCost } from "../services/valuation.js";
 import { resolvePrice } from "../services/pricing.js";
 import { computeBonuses } from "../services/promo.js";
+import { branchWarehouseIds } from "../lib/scope.js";
 import { audit } from "../lib/audit.js";
 
 const router = Router();
@@ -71,9 +72,9 @@ router.get(
     const status = req.query.status as string | undefined;
     const ownSalesman = req.user?.role === "salesman" ? (req.user.salesmanId ?? "__none__") : undefined;
     // Isolasi cabang: non-admin ber-branchId hanya lihat order di gudang cabangnya.
-    const branchFilter = req.user?.role !== "admin" && req.user?.branchId ? { warehouse: { branchId: req.user.branchId } } : {};
+    const bIds = await branchWarehouseIds(req);
     const rows = await prisma.salesOrder.findMany({
-      where: { status: (status as any) || undefined, salesmanId: ownSalesman, ...branchFilter },
+      where: { status: (status as any) || undefined, salesmanId: ownSalesman, warehouseId: bIds ? { in: bIds } : undefined },
       include: { customer: true, items: true, invoice: true },
       orderBy: { createdAt: "desc" },
       take: 100,
