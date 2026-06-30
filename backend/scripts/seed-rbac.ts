@@ -13,6 +13,7 @@ const PERMISSIONS = [
   "reports.read",
   "finance.correction.approve", "purchasing.requisition.approve",
   "sfa.plan.write", // SPV menyusun rencana kunjungan
+  "sales.price.override", // boleh override harga di luar price-list (manajer/admin)
   "modules.advanced", // modul lanjutan (WMS bin, Penawaran, CRM, Legal, Risk) — admin saja (bypass)
   "admin.users.read", "admin.users.write", "admin.audit.read",
 ];
@@ -31,7 +32,7 @@ async function main() {
   const spv = await role("spv", "Supervisor/Team Leader sales (menyusun rute kunjungan)");
 
   const staffCodes = new Set(["master.read", "inventory.read", "inventory.write", "sales.read", "sales.write", "purchasing.read", "purchasing.write", "finance.read", "reports.read"]);
-  const managerCodes = new Set([...staffCodes, "master.write", "finance.write", "finance.correction.approve", "purchasing.requisition.approve", "sfa.plan.write"]);
+  const managerCodes = new Set([...staffCodes, "master.write", "finance.write", "finance.correction.approve", "purchasing.requisition.approve", "sfa.plan.write", "sales.price.override"]);
   const salesmanCodes = new Set(["master.read", "sales.read", "sales.write"]);
   const driverCodes = new Set(["master.read", "sales.read"]); // lihat order/surat jalan; aksi logistik tak ber-perm khusus
   const spvCodes = new Set(["master.read", "sales.read", "sales.write", "reports.read", "sfa.plan.write"]); // susun & pantau rute kunjungan

@@ -24,6 +24,7 @@ export function crudRouter(opts: {
   searchFields?: string[];
   include?: Record<string, unknown>;
   orderBy?: Record<string, "asc" | "desc">;
+  scope?: (req: any) => Record<string, unknown>; // filter per-request (mis. isolasi per cabang)
 }) {
   const router = Router();
   const delegate = () => prisma[opts.model] as unknown as Delegate;
@@ -34,10 +35,11 @@ export function crudRouter(opts: {
       const page = Math.max(1, Number(req.query.page ?? 1));
       const pageSize = Math.min(200, Number(req.query.pageSize ?? 50));
       const q = (req.query.q as string)?.trim();
+      const scope = opts.scope?.(req) ?? {};
       const where =
         q && opts.searchFields?.length
-          ? { OR: opts.searchFields.map((f) => ({ [f]: { contains: q, mode: "insensitive" } })) }
-          : {};
+          ? { AND: [scope, { OR: opts.searchFields.map((f) => ({ [f]: { contains: q, mode: "insensitive" } })) }] }
+          : scope;
       const [rows, total] = await Promise.all([
         delegate().findMany({
           where,

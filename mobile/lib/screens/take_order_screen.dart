@@ -84,7 +84,10 @@ class _TakeOrderScreenState extends State<TakeOrderScreen> {
             onChanged: (v) => setState(() => _warehouseId = v),
           ),
           const SizedBox(height: 14),
-          const Text('Item', style: TextStyle(fontWeight: FontWeight.bold)),
+          Row(children: [
+            const Expanded(child: Text('Item', style: TextStyle(fontWeight: FontWeight.bold))),
+            if (_customerId != null) TextButton.icon(onPressed: _suggestFromStock, icon: const Icon(Icons.lightbulb_outline, size: 18), label: const Text('Saran cek stok')),
+          ]),
           ..._lines.asMap().entries.map((e) => _lineRow(e.key, e.value)),
           TextButton.icon(onPressed: () => setState(() => _lines.add(_OrderLine())), icon: const Icon(Icons.add), label: const Text('Tambah Baris')),
           const Divider(),
@@ -96,6 +99,24 @@ class _TakeOrderScreenState extends State<TakeOrderScreen> {
         ],
       ),
     );
+  }
+
+  // Isi baris order dari cek stok terakhir di outlet (utamakan yang stoknya rendah).
+  Future<void> _suggestFromStock() async {
+    if (_customerId == null) return;
+    try {
+      final d = await Api.get('/sfa/customers/$_customerId/stock-suggestion');
+      if (!mounted) return;
+      final list = ((d as List?) ?? []).where((x) => x['low'] == true).toList();
+      final src = list.isEmpty ? ((d as List?) ?? []) : list;
+      if (src.isEmpty) { ScaffoldMessenger.of(context).showSnackBar(const SnackBar(content: Text('Belum ada data cek stok untuk outlet ini'))); return; }
+      setState(() {
+        _lines.removeWhere((l) => l.productId == null);
+        for (final s in src) { final l = _OrderLine(productId: s['productId'] as String); _lines.add(l); _resolvePrice(l); }
+        if (_lines.isEmpty) _lines.add(_OrderLine());
+      });
+      if (mounted) ScaffoldMessenger.of(context).showSnackBar(SnackBar(content: Text('${src.length} produk dari cek stok terakhir')));
+    } catch (e) { if (mounted) ScaffoldMessenger.of(context).showSnackBar(SnackBar(content: Text('$e'))); }
   }
 
   Widget _lineRow(int i, _OrderLine l) {

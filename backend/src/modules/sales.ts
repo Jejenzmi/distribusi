@@ -70,8 +70,10 @@ router.get(
   asyncHandler(async (req, res) => {
     const status = req.query.status as string | undefined;
     const ownSalesman = req.user?.role === "salesman" ? (req.user.salesmanId ?? "__none__") : undefined;
+    // Isolasi cabang: non-admin ber-branchId hanya lihat order di gudang cabangnya.
+    const branchFilter = req.user?.role !== "admin" && req.user?.branchId ? { warehouse: { branchId: req.user.branchId } } : {};
     const rows = await prisma.salesOrder.findMany({
-      where: { status: (status as any) || undefined, salesmanId: ownSalesman },
+      where: { status: (status as any) || undefined, salesmanId: ownSalesman, ...branchFilter },
       include: { customer: true, items: true, invoice: true },
       orderBy: { createdAt: "desc" },
       take: 100,
@@ -100,14 +102,17 @@ router.post(
     if (products.length !== new Set(input.items.map((i) => i.productId)).size) {
       throw ApiError.badRequest("Produk tidak valid");
     }
-    // Konversi tiap item ke satuan dasar (qty × faktor kemasan).
+    const cust = await prisma.customer.findUnique({ where: { id: input.customerId }, select: { channel: true } });
+    // Penegakan price-list: hanya user ber-izin sales.price.override (admin/manajer) boleh harga manual.
+    const canOverride = req.user?.role === "admin" || (req.user?.permissions ?? []).includes("sales.price.override");
+    // Konversi tiap item ke satuan dasar (qty × faktor kemasan) + tetapkan harga resmi bila tak boleh override.
     const lines = [];
     for (const i of input.items) {
       const qtyBase = i.qty * (await factorToBase(prisma, i.productId, i.uomId));
-      lines.push({ productId: i.productId, qty: qtyBase, price: i.price, subtotal: qtyBase * i.price });
+      const price = canOverride ? i.price : (await resolvePrice(i.productId, cust?.channel ?? null, qtyBase)).price;
+      lines.push({ productId: i.productId, qty: qtyBase, price, subtotal: qtyBase * price });
     }
     // Promo bonus barang: tambahkan baris bonus (harga 0) sesuai promo aktif & channel outlet.
-    const cust = await prisma.customer.findUnique({ where: { id: input.customerId }, select: { channel: true } });
     const bonuses = await computeBonuses(lines.map((l) => ({ productId: l.productId, qty: l.qty })), cust?.channel ?? null);
     for (const b of bonuses) lines.push({ productId: b.productId, qty: b.qty, price: 0, subtotal: 0 });
     const subtotal = lines.reduce((s, i) => s + i.subtotal, 0);

@@ -247,6 +247,10 @@ router.use(
   }),
 );
 
+// Isolasi per cabang: user ber-branchId & bukan admin hanya lihat data cabangnya.
+const branchScope = (field: string) => (req: any) =>
+  req.user?.role !== "admin" && req.user?.branchId ? { [field]: req.user.branchId } : {};
+
 // ── Customers ──
 router.use(
   "/customers",
@@ -254,6 +258,7 @@ router.use(
     model: "customer",
     entity: "Customer",
     searchFields: ["code", "name", "phone"],
+    scope: branchScope("branchId"),
     createSchema: z.object({
       code: z.string().min(1),
       name: z.string().min(1),
@@ -427,6 +432,7 @@ router.use(
     searchFields: ["code", "name"],
     orderBy: { code: "asc" },
     include: { branch: true },
+    scope: branchScope("branchId"),
     createSchema: z.object({ code: z.string().min(1), name: z.string().min(1), branchId: z.string().min(1) }),
     updateSchema: z.object({ name: z.string().min(1).optional(), branchId: z.string().optional(), isActive: z.boolean().optional() }),
   }),

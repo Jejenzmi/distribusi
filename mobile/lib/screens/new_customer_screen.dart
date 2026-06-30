@@ -27,7 +27,7 @@ class _NewCustomerScreenState extends State<NewCustomerScreen> {
   bool _saving = false, _gettingLoc = false;
   String? _error;
 
-  static const _channels = ['SUPERMARKET', 'MINIMARKET', 'PASAR', 'APOTEK', 'TOKO_OBAT', 'SALON', 'RUMAH_SAKIT', 'KLINIK'];
+  static const _channels = ['SUPERMARKET', 'MINIMARKET', 'PASAR', 'GROSIR', 'APOTEK', 'TOKO_OBAT', 'SALON', 'RUMAH_SAKIT', 'KLINIK'];
 
   Future<void> _getLoc() async {
     setState(() { _gettingLoc = true; _error = null; });

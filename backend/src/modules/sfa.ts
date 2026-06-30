@@ -481,6 +481,28 @@ router.post(
   }),
 );
 
+// Saran reorder dari cek stok terakhir di outlet (menghubungkan VisitStockCheck → order).
+router.get(
+  "/customers/:id/stock-suggestion",
+  asyncHandler(async (req, res) => {
+    const checks = await prisma.visitStockCheck.findMany({
+      where: { visitPlan: { customerId: req.params.id } },
+      include: { product: { select: { name: true, sku: true, salePrice: true, minStock: true } } },
+      orderBy: { createdAt: "desc" },
+      take: 100,
+    });
+    const seen = new Set<string>();
+    const out: any[] = [];
+    for (const c of checks) {
+      if (seen.has(c.productId)) continue;
+      seen.add(c.productId);
+      const lastQty = Number(c.qty);
+      out.push({ productId: c.productId, name: c.product.name, sku: c.product.sku, lastQty, salePrice: Number(c.product.salePrice), low: lastQty <= Number(c.product.minStock), checkedAt: c.createdAt });
+    }
+    ok(res, out);
+  }),
+);
+
 // ═════════ Penagihan (Collection) lapangan ═════════
 // Faktur outstanding milik outlet.
 router.get(

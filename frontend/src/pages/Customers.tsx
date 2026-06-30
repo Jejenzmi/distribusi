@@ -12,7 +12,7 @@ interface Customer {
   creditLimit: string;
 }
 
-const CHANNELS = ["SUPERMARKET", "MINIMARKET", "PASAR", "APOTEK", "TOKO_OBAT", "SALON", "RUMAH_SAKIT", "KLINIK"].map((c) => ({ value: c, label: c.replace("_", " ") }));
+const CHANNELS = ["SUPERMARKET", "MINIMARKET", "PASAR", "GROSIR", "APOTEK", "TOKO_OBAT", "SALON", "RUMAH_SAKIT", "KLINIK"].map((c) => ({ value: c, label: c.replace("_", " ") }));
 
 export default function Customers() {
   const branches = useOptions("/master/branches", "branches", (b) => ({ value: b.id, label: `${b.code} — ${b.name}` }));
@@ -32,7 +32,7 @@ export default function Customers() {
         { name: "code", label: "Kode", required: true, editable: false },
         { name: "name", label: "Nama", required: true },
         { name: "phone", label: "Telepon" },
-        { name: "channel", label: "Segmen Outlet", type: "select", options: CHANNELS },
+        { name: "channel", label: "Segmen Outlet (untuk price-list & promo)", type: "select", options: CHANNELS, required: true },
         { name: "branchId", label: "Cabang Pelayan", type: "select", options: branches },
         { name: "region", label: "Wilayah (Provinsi → Desa)", type: "address" },
         { name: "address", label: "Alamat Detail (jalan, no, RT/RW)" },

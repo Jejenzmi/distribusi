@@ -104,6 +104,14 @@ router.post(
     const updated = await prisma.$transaction(async (tx) => {
       if (isGoods) {
         if (!claim.warehouseId) throw ApiError.badRequest("Gudang klaim tidak ada");
+        // Guard dobel-keluar: pastikan stok cukup (mis. barang sudah ter-write-off lewat Inventori).
+        for (const it of claim.items) {
+          const bal = await tx.stockBalance.findUnique({ where: { productId_warehouseId: { productId: it.productId, warehouseId: claim.warehouseId } } });
+          if (Number(bal?.qty ?? 0) < Number(it.qty)) {
+            const prod = await tx.product.findUnique({ where: { id: it.productId }, select: { name: true } });
+            throw ApiError.badRequest(`Stok "${prod?.name}" tidak cukup untuk klaim (tersedia ${Number(bal?.qty ?? 0)}, diklaim ${Number(it.qty)}). Mungkin sudah di-write-off/dikeluarkan. Klaim & write-off tidak boleh dobel.`);
+          }
+        }
         for (const it of claim.items) {
           await moveStock(tx, { productId: it.productId, warehouseId: claim.warehouseId, type: "OUT", qty: -Number(it.qty), refType: "PRINCIPAL_CLAIM", refId: claim.id, note: `Klaim ${claim.type} ke prinsipal`, value: -Number(it.subtotal) });
         }
