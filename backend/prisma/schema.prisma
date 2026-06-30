@@ -179,6 +179,8 @@ model Product {
   movements           StockMovement[]
   soItems             SalesOrderItem[]
   prices              ProductPrice[]
+  promoBuys           Promo[]                   @relation("PromoBuy")
+  promoBonuses        Promo[]                   @relation("PromoBonus")
   stockChecks         VisitStockCheck[]
   poItems             PurchaseOrderItem[]
   returnItems         SalesReturnItem[]
@@ -470,6 +472,26 @@ model ProductPrice {
   createdAt DateTime @default(now())
 
   @@index([productId, channel])
+}
+
+// Promo bonus barang (trade promo): beli `buyProduct` ≥ minQty → gratis `bonusProduct` × bonusQty.
+// Kelipatan: qty 25 dengan minQty 10 → 2× bonus. Otomatis ditambahkan sbg baris harga 0 saat order.
+model Promo {
+  id             String    @id @default(cuid())
+  name           String
+  buyProductId   String
+  buyProduct     Product   @relation("PromoBuy", fields: [buyProductId], references: [id])
+  minQty         Decimal   @db.Decimal(18, 2)
+  bonusProductId String
+  bonusProduct   Product   @relation("PromoBonus", fields: [bonusProductId], references: [id])
+  bonusQty       Decimal   @db.Decimal(18, 2)
+  channel        String? // null = semua channel
+  active         Boolean   @default(true)
+  startDate      DateTime?
+  endDate        DateTime?
+  createdAt      DateTime  @default(now())
+
+  @@index([buyProductId, active])
 }
 
 // Cek stok di outlet (shelf stock) saat kunjungan — info reorder.

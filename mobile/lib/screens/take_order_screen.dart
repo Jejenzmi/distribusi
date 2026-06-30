@@ -9,7 +9,7 @@ class TakeOrderScreen extends StatefulWidget {
   State<TakeOrderScreen> createState() => _TakeOrderScreenState();
 }
 
-class _OrderLine { String? productId; double qty; double price; _OrderLine({this.productId, this.qty = 1, this.price = 0}); }
+class _OrderLine { String? productId; double qty; double price; String? bonus; _OrderLine({this.productId, this.qty = 1, this.price = 0}); }
 
 class _TakeOrderScreenState extends State<TakeOrderScreen> {
   List<dynamic> _customers = [], _warehouses = [], _products = [];
@@ -36,12 +36,17 @@ class _TakeOrderScreenState extends State<TakeOrderScreen> {
   double get _subtotal => _lines.fold(0, (s, l) => s + l.qty * l.price);
   double get _total => _subtotal + (_withTax ? _subtotal * 0.11 : 0);
 
-  // Autofill harga dari price-list (per channel outlet + tier qty).
+  // Autofill harga dari price-list (per channel outlet + tier qty) + cek bonus promo.
   Future<void> _resolvePrice(_OrderLine l) async {
     if (l.productId == null || _customerId == null) return;
     try {
       final d = await Api.get('/sales/price', query: {'productId': l.productId!, 'customerId': _customerId!, 'qty': l.qty.toString()});
       if (mounted) setState(() => l.price = double.tryParse('${d['price']}') ?? l.price);
+    } catch (_) {}
+    try {
+      final b = await Api.get('/sales/promo-check', query: {'productId': l.productId!, 'customerId': _customerId!, 'qty': l.qty.toString()});
+      final list = (b as List?) ?? [];
+      if (mounted) setState(() => l.bonus = list.isEmpty ? null : list.map((x) => 'gratis ${(x['qty'] as num).toInt()} (${x['promoName']})').join(', '));
     } catch (_) {}
   }
 
@@ -95,7 +100,8 @@ class _TakeOrderScreenState extends State<TakeOrderScreen> {
   Widget _lineRow(int i, _OrderLine l) {
     return Padding(
       padding: const EdgeInsets.symmetric(vertical: 4),
-      child: Row(children: [
+      child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
+      Row(children: [
         Expanded(flex: 3, child: DropdownButtonFormField<String>(
           value: l.productId, isExpanded: true, isDense: true, decoration: const InputDecoration(border: OutlineInputBorder(), contentPadding: EdgeInsets.symmetric(horizontal: 8, vertical: 8), hintText: 'Produk'),
           items: _products.map((p) => DropdownMenuItem(value: p['id'] as String, child: Text(p['name'], overflow: TextOverflow.ellipsis))).toList(),
@@ -106,6 +112,8 @@ class _TakeOrderScreenState extends State<TakeOrderScreen> {
         const SizedBox(width: 6),
         SizedBox(width: 84, child: TextFormField(controller: TextEditingController(text: l.price.toInt().toString())..selection = TextSelection.collapsed(offset: l.price.toInt().toString().length), keyboardType: TextInputType.number, decoration: const InputDecoration(border: OutlineInputBorder(), contentPadding: EdgeInsets.symmetric(horizontal: 8, vertical: 8), hintText: 'Harga'), onChanged: (v) => setState(() => l.price = double.tryParse(v) ?? 0))),
         IconButton(onPressed: () => setState(() { if (_lines.length > 1) _lines.removeAt(i); }), icon: const Icon(Icons.close, size: 18, color: Colors.red)),
+      ]),
+      if (l.bonus != null) Padding(padding: const EdgeInsets.only(top: 2, left: 4), child: Text('🎁 ${l.bonus}', style: const TextStyle(color: Colors.green, fontSize: 11.5, fontWeight: FontWeight.w600))),
       ]),
     );
   }

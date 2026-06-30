@@ -12,6 +12,7 @@ import { notify } from "../services/notify.js";
 import { getPpnRate, getSettings } from "../lib/settings.js";
 import { consumeCost } from "../services/valuation.js";
 import { resolvePrice } from "../services/pricing.js";
+import { computeBonuses } from "../services/promo.js";
 import { audit } from "../lib/audit.js";
 
 const router = Router();
@@ -29,6 +30,22 @@ router.get(
       channel = c?.channel ?? null;
     }
     ok(res, await resolvePrice(productId, channel, qty));
+  }),
+);
+
+// Preview bonus promo untuk satu baris (hint di form order).
+router.get(
+  "/promo-check",
+  asyncHandler(async (req, res) => {
+    const productId = String(req.query.productId ?? "");
+    const qty = Number(req.query.qty ?? 0) || 0;
+    if (!productId || qty <= 0) return ok(res, []);
+    let channel: string | null = (req.query.channel as string) || null;
+    if (!channel && req.query.customerId) {
+      const c = await prisma.customer.findUnique({ where: { id: String(req.query.customerId) }, select: { channel: true } });
+      channel = c?.channel ?? null;
+    }
+    ok(res, await computeBonuses([{ productId, qty }], channel));
   }),
 );
 
@@ -89,6 +106,10 @@ router.post(
       const qtyBase = i.qty * (await factorToBase(prisma, i.productId, i.uomId));
       lines.push({ productId: i.productId, qty: qtyBase, price: i.price, subtotal: qtyBase * i.price });
     }
+    // Promo bonus barang: tambahkan baris bonus (harga 0) sesuai promo aktif & channel outlet.
+    const cust = await prisma.customer.findUnique({ where: { id: input.customerId }, select: { channel: true } });
+    const bonuses = await computeBonuses(lines.map((l) => ({ productId: l.productId, qty: l.qty })), cust?.channel ?? null);
+    for (const b of bonuses) lines.push({ productId: b.productId, qty: b.qty, price: 0, subtotal: 0 });
     const subtotal = lines.reduce((s, i) => s + i.subtotal, 0);
     const discount = Math.min(input.discount, subtotal); // diskon tak melebihi subtotal
     const taxableBase = subtotal - discount; // DPP setelah diskon

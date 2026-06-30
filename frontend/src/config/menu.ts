@@ -25,6 +25,7 @@ export const MENU: NavGroup[] = [
     items: [
       { to: "/products", label: "Produk", icon: "📦", color: "#d97706", perm: "master.read" },
       { to: "/price-list", label: "Daftar Harga", short: "Harga", icon: "🏷️", color: "#0d9488", perm: "master.read" },
+      { to: "/promos", label: "Promo Bonus", short: "Promo", icon: "🎁", color: "#db2777", perm: "master.read" },
       { to: "/customers", label: "Pelanggan", icon: "🧑‍💼", color: "#7c3aed", perm: "master.read" },
       { to: "/vendors", label: "Vendor", icon: "🏭", color: "#e11d48", perm: "master.read" },
       { to: "/principals", label: "Prinsipal", short: "Prinsipal", icon: "🏷️", color: "#2563eb", perm: "master.read" },

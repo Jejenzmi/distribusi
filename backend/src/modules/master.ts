@@ -54,6 +54,56 @@ router.delete(
     ok(res, {});
   }),
 );
+
+// ── Promo bonus barang (beli X gratis Y) ──
+router.get(
+  "/promos",
+  asyncHandler(async (_req, res) => {
+    const rows = await prisma.promo.findMany({
+      include: { buyProduct: { select: { name: true, sku: true } }, bonusProduct: { select: { name: true, sku: true } } },
+      orderBy: { createdAt: "desc" },
+    });
+    ok(res, rows);
+  }),
+);
+const promoSchema = z.object({
+  name: z.string().min(1),
+  buyProductId: z.string().min(1),
+  minQty: z.coerce.number().positive(),
+  bonusProductId: z.string().min(1),
+  bonusQty: z.coerce.number().positive(),
+  channel: z.string().nullable().optional(),
+  active: z.boolean().default(true),
+  startDate: z.coerce.date().nullable().optional(),
+  endDate: z.coerce.date().nullable().optional(),
+});
+router.post(
+  "/promos",
+  requirePermission("master.write"),
+  asyncHandler(async (req, res) => {
+    const i = promoSchema.parse(req.body);
+    const row = await prisma.promo.create({ data: { ...i, channel: i.channel || null, startDate: i.startDate || null, endDate: i.endDate || null } });
+    res.status(201);
+    ok(res, row);
+  }),
+);
+router.put(
+  "/promos/:id",
+  requirePermission("master.write"),
+  asyncHandler(async (req, res) => {
+    const i = promoSchema.partial().parse(req.body);
+    const row = await prisma.promo.update({ where: { id: req.params.id }, data: { ...i, channel: i.channel ?? undefined, startDate: i.startDate ?? undefined, endDate: i.endDate ?? undefined } });
+    ok(res, row);
+  }),
+);
+router.delete(
+  "/promos/:id",
+  requirePermission("master.write"),
+  asyncHandler(async (req, res) => {
+    await prisma.promo.delete({ where: { id: req.params.id } });
+    ok(res, {});
+  }),
+);
 const upload = multer({ storage: multer.memoryStorage(), limits: { fileSize: 8 * 1024 * 1024 } });
 
 // ── Foto outlet pelanggan (dari mobile) → MinIO ──
