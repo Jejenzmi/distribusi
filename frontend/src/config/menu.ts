@@ -44,6 +44,7 @@ export const MENU: NavGroup[] = [
       { to: "/crm", label: "CRM & Loyalty", short: "CRM", icon: "🤝", color: "#db2777", perm: "sales.read" },
       { to: "/sfa", label: "SFA & Salesman", short: "Salesman", icon: "🧑‍✈️", color: "#9333ea", perm: "sales.read" },
       { to: "/journey", label: "Rencana Kunjungan", short: "Rute", icon: "🗺️", color: "#0891b2", perm: "sales.read" },
+      { to: "/journey-weekly", label: "Jadwal Mingguan", short: "Jadwal", icon: "🗓️", color: "#0d9488", perm: "sfa.plan.write" },
       { to: "/reorder", label: "Reorder & PR", short: "Reorder", icon: "📉", color: "#16a34a", perm: "purchasing.read" },
       { to: "/purchasing", label: "Pembelian", icon: "🧾", color: "#0f766e", perm: "purchasing.read" },
       { to: "/returns", label: "Retur Penjualan", short: "Retur", icon: "↩️", color: "#f59e0b", perm: "sales.read" },

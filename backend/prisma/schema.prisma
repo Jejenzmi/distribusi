@@ -237,6 +237,7 @@ model Customer {
   lng         Float?
   photoUrl    String?      // foto outlet (object name di MinIO)
   visitPlans  VisitPlan[]
+  visitSchedules VisitSchedule[]
   channel     String?      // segmen outlet: SUPERMARKET|MINIMARKET|PASAR|APOTEK|TOKO_OBAT|SALON|RUMAH_SAKIT|KLINIK
   paymentTermDays Int      @default(30) // termin pembayaran (hari) → jatuh tempo faktur
   branchId    String?      // cabang yang melayani outlet ini
@@ -443,6 +444,21 @@ model VisitPlan {
   createdAt        DateTime  @default(now())
   @@index([salesmanId, planDate])
   @@index([planDate, status])
+}
+
+// Pola jadwal kunjungan MINGGUAN (berulang). Diterbitkan jadi VisitPlan per minggu.
+model VisitSchedule {
+  id          String   @id @default(cuid())
+  salesmanId  String
+  salesman    Salesman @relation(fields: [salesmanId], references: [id])
+  customerId  String
+  customer    Customer @relation(fields: [customerId], references: [id])
+  dayOfWeek   Int      // 1=Senin .. 7=Minggu
+  purpose     String   @default("KANVASING")
+  createdById String?
+  isActive    Boolean  @default(true)
+  createdAt   DateTime @default(now())
+  @@index([salesmanId, dayOfWeek])
 }
 
 // ───────────────────────── Penawaran (Sales Quotation) ─────────────────────────
@@ -718,6 +734,7 @@ model Salesman {
   targets        SalesTarget[]
   visits         SalesVisit[]
   visitPlans     VisitPlan[]
+  visitSchedules VisitSchedule[]
   user           User?
   createdAt      DateTime      @default(now())
 }

@@ -2,6 +2,7 @@ import 'package:flutter/material.dart';
 import 'package:intl/intl.dart';
 import '../auth.dart';
 import '../util.dart';
+import 'notification_bell.dart';
 
 /// Header sapaan ber-gradient (gaya aplikasi presensi): avatar + nama + role + tanggal.
 class GreetingHeader extends StatelessWidget {
@@ -32,6 +33,7 @@ class GreetingHeader extends StatelessWidget {
             Container(padding: const EdgeInsets.symmetric(horizontal: 9, vertical: 3), decoration: BoxDecoration(color: Colors.white.withOpacity(0.22), borderRadius: BorderRadius.circular(20)),
               child: Text(role.toUpperCase(), style: const TextStyle(color: Colors.white, fontSize: 10, fontWeight: FontWeight.bold, letterSpacing: .5))),
           ])),
+          const NotificationBell(),
           if (trailing != null) trailing!,
         ]),
         const SizedBox(height: 16),

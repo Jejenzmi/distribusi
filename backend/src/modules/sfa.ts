@@ -6,7 +6,14 @@ import { ok, asyncHandler, ApiError } from "../lib/http.js";
 import { requirePermission } from "../middleware/auth.js";
 import { putObject, getObjectStream, storageEnabled } from "../services/storage.js";
 import { getSettings } from "../lib/settings.js";
+import { notify } from "../services/notify.js";
 import { audit } from "../lib/audit.js";
+
+/** Kirim notifikasi ke user salesman (jika ter-link). */
+async function notifySalesman(salesmanId: string, title: string, message: string) {
+  const u = await prisma.user.findUnique({ where: { salesmanId } });
+  if (u) await notify({ userId: u.id, type: "VISIT", title, message, link: "/journey" });
+}
 
 const router = Router();
 const upload = multer({ storage: multer.memoryStorage(), limits: { fileSize: 8 * 1024 * 1024 } });
@@ -224,6 +231,7 @@ router.post(
       ),
     );
     await audit({ userId: req.user?.sub, action: "CREATE", entity: "VisitPlan", entityId: created.map((c) => c.id).join(","), ip: req.ip });
+    await notifySalesman(input.salesmanId, "Rute kunjungan baru 🗺️", `SPV menerbitkan ${created.length} kunjungan untuk ${new Date(input.planDate).toLocaleDateString("id-ID", { day: "2-digit", month: "short" })}`);
     res.status(201);
     ok(res, { created: created.length });
   }),
@@ -318,6 +326,72 @@ router.get(
     const done = rows.filter((p) => p.status === "DONE").length;
     const checkedIn = rows.filter((p) => p.status === "CHECKED_IN").length;
     ok(res, { total, done, checkedIn, planned: total - done - checkedIn, compliancePct: total ? Math.round((done / total) * 100) : 0 });
+  }),
+);
+
+// ═════════ Jadwal Mingguan Berulang (Visit Schedule) ═════════
+router.get(
+  "/schedules",
+  asyncHandler(async (req, res) => {
+    const rows = await prisma.visitSchedule.findMany({
+      where: { salesmanId: (req.query.salesmanId as string) || undefined, isActive: true },
+      include: { salesman: { select: { name: true } }, customer: { select: { name: true } } },
+      orderBy: [{ salesmanId: "asc" }, { dayOfWeek: "asc" }],
+    });
+    ok(res, rows);
+  }),
+);
+
+const schedSchema = z.object({
+  salesmanId: z.string().min(1),
+  dayOfWeek: z.coerce.number().int().min(1).max(7),
+  customerId: z.string().min(1),
+  purpose: z.enum(["KANVASING", "TAKING_ORDER", "COLLECTION", "SURVEY"]).default("KANVASING"),
+});
+router.post(
+  "/schedules",
+  requirePermission("sfa.plan.write"),
+  asyncHandler(async (req, res) => {
+    const input = schedSchema.parse(req.body);
+    const row = await prisma.visitSchedule.create({ data: { ...input, createdById: req.user?.sub } });
+    res.status(201);
+    ok(res, row);
+  }),
+);
+router.delete(
+  "/schedules/:id",
+  requirePermission("sfa.plan.write"),
+  asyncHandler(async (req, res) => {
+    await prisma.visitSchedule.delete({ where: { id: req.params.id } });
+    ok(res, {});
+  }),
+);
+
+// Terbitkan pola mingguan → buat VisitPlan untuk satu minggu (mulai Senin = weekStart).
+router.post(
+  "/schedules/generate",
+  requirePermission("sfa.plan.write"),
+  asyncHandler(async (req, res) => {
+    const weekStart = z.object({ weekStart: z.coerce.date() }).parse(req.body).weekStart;
+    const monday = new Date(weekStart.getFullYear(), weekStart.getMonth(), weekStart.getDate());
+    const schedules = await prisma.visitSchedule.findMany({ where: { isActive: true } });
+    let created = 0;
+    const notifiedSalesmen = new Set<string>();
+    for (const s of schedules) {
+      const planDate = new Date(monday.getTime() + (s.dayOfWeek - 1) * 86400000);
+      const exists = await prisma.visitPlan.findFirst({
+        where: { salesmanId: s.salesmanId, customerId: s.customerId, planDate: { gte: planDate, lt: new Date(planDate.getTime() + 86400000) } },
+      });
+      if (exists) continue;
+      await prisma.visitPlan.create({ data: { salesmanId: s.salesmanId, customerId: s.customerId, planDate, purpose: s.purpose, createdById: req.user?.sub } });
+      created++;
+      notifiedSalesmen.add(s.salesmanId);
+    }
+    for (const sid of notifiedSalesmen) {
+      await notifySalesman(sid, "Jadwal kunjungan mingguan diterbitkan 🗓️", `Rute kunjungan minggu ${monday.toLocaleDateString("id-ID", { day: "2-digit", month: "short" })} sudah tersedia`);
+    }
+    await audit({ userId: req.user?.sub, action: "GENERATE", entity: "VisitPlan", entityId: `week-${monday.toISOString().slice(0, 10)}`, after: { created }, ip: req.ip });
+    ok(res, { created, salesmenNotified: notifiedSalesmen.size });
   }),
 );
 
