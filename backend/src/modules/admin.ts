@@ -16,13 +16,14 @@ router.get(
   requirePermission("admin.users.read"),
   asyncHandler(async (_req, res) => {
     const rows = await prisma.user.findMany({
-      include: { role: true, branch: true },
+      include: { role: true, branch: true, salesman: { select: { id: true, supervisorId: true } } },
       orderBy: { createdAt: "asc" },
     });
     ok(res, rows.map((u) => ({
       id: u.id, username: u.username, fullName: u.fullName, email: u.email, phone: u.phone, address: u.address,
       position: u.position, photoUrl: u.photoUrl, roleId: u.roleId, role: u.role.name,
       branchId: u.branchId, branch: u.branch?.name ?? null, isActive: u.isActive,
+      salesmanId: u.salesmanId, supervisorId: u.salesman?.supervisorId ?? null,
     })));
   }),
 );
@@ -38,6 +39,7 @@ const userSchema = z.object({
   branchId: z.string().nullable().optional(),
   isActive: z.boolean().optional(),
   password: z.string().min(6).optional(),
+  supervisorId: z.string().nullable().optional(), // SPV utk user salesman
 });
 
 router.post(
@@ -71,6 +73,10 @@ router.put(
     };
     if (input.password) data.passwordHash = await bcrypt.hash(input.password, 10);
     const u = await prisma.user.update({ where: { id: req.params.id }, data });
+    // Assign salesman ke SPV (supervisorId disimpan di entitas Salesman yg ter-link user ini).
+    if (input.supervisorId !== undefined && u.salesmanId) {
+      await prisma.salesman.update({ where: { id: u.salesmanId }, data: { supervisorId: input.supervisorId || null } });
+    }
     await audit({ userId: req.user?.sub, action: "UPDATE", entity: "User", entityId: u.id, ip: req.ip });
     ok(res, { id: u.id });
   }),

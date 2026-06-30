@@ -7,8 +7,9 @@ import { Button, Card, Empty, Field, Input, Modal, PageHeader, Select, Table, Ba
 interface User {
   id: string; username: string; fullName: string; email?: string; phone?: string; address?: string;
   position?: string; photoUrl?: string; roleId: string; role: string; branchId?: string; branch?: string; isActive: boolean;
+  salesmanId?: string; supervisorId?: string;
 }
-const EMPTY = { username: "", fullName: "", email: "", phone: "", address: "", position: "", roleId: "", branchId: "", password: "", isActive: true };
+const EMPTY = { username: "", fullName: "", email: "", phone: "", address: "", position: "", roleId: "", branchId: "", password: "", isActive: true, supervisorId: "" };
 
 export default function Users() {
   const qc = useQueryClient();
@@ -81,6 +82,16 @@ export default function Users() {
               <Field label="Peran (Role) *"><Select value={form.roleId} onChange={(e) => set("roleId", e.target.value)}><option value="">— pilih —</option>{roles.map((r) => <option key={r.value} value={r.value}>{r.label}</option>)}</Select></Field>
               <Field label="Cabang"><Select value={form.branchId} onChange={(e) => set("branchId", e.target.value)}><option value="">— Pusat / tanpa cabang —</option>{branches.map((b) => <option key={b.value} value={b.value}>{b.label}</option>)}</Select></Field>
             </div>
+            {roles.find((r) => r.value === form.roleId)?.label === "salesman" && (
+              <Field label="Supervisor / SPV (atasan salesman)">
+                {editing?.salesmanId ? (
+                  <Select value={form.supervisorId} onChange={(e) => set("supervisorId", e.target.value)}>
+                    <option value="">— belum ditentukan —</option>
+                    {(list.data ?? []).filter((u) => u.role === "spv").map((u) => <option key={u.id} value={u.id}>{u.fullName} (@{u.username})</option>)}
+                  </Select>
+                ) : <div className="text-xs text-amber-600 py-2">Simpan dulu sebagai salesman, lalu edit untuk menetapkan SPV. (User salesman perlu ter-link ke data Salesman.)</div>}
+              </Field>
+            )}
             <div className="grid grid-cols-2 gap-3">
               <Field label={editing ? "Password baru (kosongkan jika tetap)" : "Password *"}><Input type="password" value={form.password} onChange={(e) => set("password", e.target.value)} /></Field>
               <Field label="Foto Pegawai"><input type="file" accept="image/*" className="block w-full text-sm mt-2" onChange={(e) => setPhoto(e.target.files?.[0] ?? null)} /></Field>

@@ -1,5 +1,7 @@
 import 'dart:typed_data';
 import 'package:flutter/material.dart';
+import 'package:flutter_map/flutter_map.dart';
+import 'package:latlong2/latlong.dart';
 import 'package:image_picker/image_picker.dart';
 import 'package:http/http.dart' as http;
 import '../api.dart';
@@ -20,6 +22,7 @@ class _JourneyScreenState extends State<JourneyScreen> {
   late Future<dynamic> _future;
   int _radius = 100;
   bool _busy = false;
+  bool _showMap = false;
 
   @override
   void initState() {
@@ -101,17 +104,52 @@ class _JourneyScreenState extends State<JourneyScreen> {
                     Container(padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 4), decoration: BoxDecoration(color: brand.withOpacity(.1), borderRadius: BorderRadius.circular(20)),
                       child: Text('$done/${plans.length} selesai', style: const TextStyle(color: brand, fontWeight: FontWeight.bold, fontSize: 12))),
                   ]),
-                  Text('Check-in maksimal $_radius m dari outlet', style: const TextStyle(color: Colors.grey, fontSize: 12)),
+                  Row(children: [
+                    Expanded(child: Text('Check-in maksimal $_radius m dari outlet', style: const TextStyle(color: Colors.grey, fontSize: 12))),
+                    SegmentedButton<bool>(
+                      style: const ButtonStyle(visualDensity: VisualDensity.compact),
+                      segments: const [ButtonSegment(value: false, label: Text('Daftar')), ButtonSegment(value: true, label: Text('Peta'))],
+                      selected: {_showMap}, onSelectionChanged: (s) => setState(() => _showMap = s.first),
+                    ),
+                  ]),
                   const SizedBox(height: 12),
                   if (plans.isEmpty)
                     const Padding(padding: EdgeInsets.symmetric(vertical: 40), child: Center(child: Text('Belum ada rute kunjungan hari ini.\nHubungi SPV/Team Leader.', textAlign: TextAlign.center, style: TextStyle(color: Colors.grey)))),
-                  ...plans.map((p) => _card(p as Map)),
+                  if (_showMap && plans.isNotEmpty) _map(plans),
+                  if (!_showMap) ...plans.map((p) => _card(p as Map)),
                 ]),
               ),
             ],
           );
         },
       ),
+    );
+  }
+
+  Widget _map(List plans) {
+    final pts = plans.where((p) => (p['customer']?['lat']) != null).toList();
+    final markers = pts.map((p) {
+      final c = p['customer'] as Map;
+      final done = p['status'] == 'DONE';
+      return Marker(
+        width: 40, height: 40, point: LatLng((c['lat'] as num).toDouble(), (c['lng'] as num).toDouble()),
+        child: Icon(Icons.location_on, color: done ? Colors.green : brand, size: 38),
+      );
+    }).toList();
+    final center = markers.isNotEmpty ? markers.first.point : const LatLng(-6.2, 106.85);
+    return Container(
+      height: 380,
+      clipBehavior: Clip.antiAlias,
+      decoration: BoxDecoration(borderRadius: BorderRadius.circular(16), border: Border.all(color: const Color(0xFFE2E8F0))),
+      child: pts.isEmpty
+          ? const Center(child: Text('Outlet belum punya titik GPS', style: TextStyle(color: Colors.grey)))
+          : FlutterMap(
+              options: MapOptions(initialCenter: center, initialZoom: 12),
+              children: [
+                TileLayer(urlTemplate: 'https://tile.openstreetmap.org/{z}/{x}/{y}.png', userAgentPackageName: 'id.distriversa.erp_mobile'),
+                MarkerLayer(markers: markers),
+              ],
+            ),
     );
   }
 

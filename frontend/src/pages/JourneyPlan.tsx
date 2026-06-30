@@ -3,6 +3,7 @@ import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { api, unwrap, apiError } from "../lib/api";
 import { useOptions } from "../components/CrudPage";
 import { Button, Card, Empty, Field, Input, Modal, PageHeader, Select, Table, Badge, fmtDate } from "../components/ui";
+import { OutletMap } from "../components/OutletMap";
 
 const today = () => new Date().toISOString().slice(0, 10);
 const PURPOSES = [["KANVASING", "Kanvasing"], ["TAKING_ORDER", "Taking Order"], ["COLLECTION", "Penagihan"], ["SURVEY", "Survei"]];
@@ -17,6 +18,11 @@ export default function JourneyPlan() {
   const compliance = useQuery({ queryKey: ["compliance", date], queryFn: () => unwrap<any>(api.get(`/sfa/plans/compliance?date=${date}`)) });
 
   const [open, setOpen] = useState(false);
+  const [view, setView] = useState<"list" | "map">("list");
+
+  const mapPoints = (plans.data ?? [])
+    .filter((p) => p.customer?.lat != null && p.customer?.lng != null)
+    .map((p) => ({ lat: p.customer.lat, lng: p.customer.lng, label: `${p.salesman?.name} → ${p.customer?.name} (${p.status})`, done: p.status === "DONE" }));
 
   return (
     <div>
@@ -31,11 +37,27 @@ export default function JourneyPlan() {
         </div>
       )}
 
-      <div className="flex gap-2 mb-4">
+      <div className="flex flex-wrap gap-2 mb-4 items-center">
         <Input type="date" value={date} onChange={(e) => setDate(e.target.value)} className="w-44" />
         <Select value={salesmanFilter} onChange={(e) => setSalesmanFilter(e.target.value)} className="w-56"><option value="">Semua salesman</option>{salesmen.map((s) => <option key={s.value} value={s.value}>{s.label}</option>)}</Select>
+        <div className="ml-auto flex gap-1 bg-slate-100 rounded-xl p-1">
+          <button onClick={() => setView("list")} className={`px-3 py-1.5 rounded-lg text-sm font-medium ${view === "list" ? "bg-white shadow text-slate-800" : "text-slate-500"}`}>Daftar</button>
+          <button onClick={() => setView("map")} className={`px-3 py-1.5 rounded-lg text-sm font-medium ${view === "map" ? "bg-white shadow text-slate-800" : "text-slate-500"}`}>🗺️ Peta</button>
+        </div>
       </div>
 
+      {view === "map" && (
+        <Card className="p-3 mb-4">
+          <OutletMap points={mapPoints} />
+          <div className="text-xs text-slate-500 mt-2 flex gap-4">
+            <span>📍 <span className="inline-block w-3 h-3 rounded-full align-middle" style={{ background: "#2563eb" }} /> Belum dikunjungi</span>
+            <span><span className="inline-block w-3 h-3 rounded-full align-middle" style={{ background: "#16a34a" }} /> Sudah dikunjungi</span>
+            <span className="text-slate-400">{mapPoints.length} outlet ber-GPS dari {plans.data?.length ?? 0} rencana</span>
+          </div>
+        </Card>
+      )}
+
+      {view === "list" && (
       <Card>
         {plans.isLoading ? <div className="p-8 text-center text-slate-400">Memuat...</div> : !plans.data?.length ? <Empty msg="Belum ada rencana kunjungan pada tanggal ini" /> : (
           <Table head={["Salesman", "Outlet", "Tujuan", "Check-in", "Check-out", "Status"]}>
@@ -52,6 +74,7 @@ export default function JourneyPlan() {
           </Table>
         )}
       </Card>
+      )}
 
       {open && <PlanModal salesmen={salesmen} defaultDate={date} onClose={() => setOpen(false)} onSaved={() => { qc.invalidateQueries({ queryKey: ["plans"] }); qc.invalidateQueries({ queryKey: ["compliance"] }); setOpen(false); }} />}
     </div>
