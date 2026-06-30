@@ -20,7 +20,13 @@ export const ACC = {
   FIXED_ASSET: "1-1500", // Aset Tetap
   ACCUM_DEP: "1-1600", // Akumulasi Penyusutan (kontra-aset)
   DEP_EXPENSE: "6-2000", // Beban Penyusutan
+  OTHER_INCOME: "4-9000", // Pendapatan Lain-lain (klaim & rebate prinsipal)
 } as const;
+
+/** Pastikan satu akun COA ada (buat bila belum) — untuk posting yang butuh akun khusus. */
+export async function ensureAccount(tx: Prisma.TransactionClient, code: string, name: string, type: "ASSET" | "LIABILITY" | "EQUITY" | "REVENUE" | "EXPENSE") {
+  await tx.account.upsert({ where: { code }, create: { code, name, type }, update: {} });
+}
 
 type Line = { accountCode: string; debit?: number; credit?: number };
 

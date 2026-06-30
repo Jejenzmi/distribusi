@@ -52,6 +52,7 @@ export const MENU: NavGroup[] = [
       { to: "/purchasing", label: "Pembelian", icon: "🧾", color: "#0f766e", perm: "purchasing.read" },
       { to: "/returns", label: "Retur Penjualan", short: "Retur", icon: "↩️", color: "#f59e0b", perm: "sales.read" },
       { to: "/purchase-returns", label: "Retur ke Vendor", short: "Retur Beli", icon: "🔙", color: "#dc2626", perm: "purchasing.read" },
+      { to: "/principal-claims", label: "Klaim & Rebate Prinsipal", short: "Klaim", icon: "📑", color: "#7c3aed", perm: "finance.read" },
       { to: "/logistics", label: "Logistik", icon: "🚚", color: "#d97706", perm: "sales.read" },
     ],
   },

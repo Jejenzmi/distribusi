@@ -86,18 +86,19 @@ model Branch {
 }
 
 model Warehouse {
-  id            String          @id @default(cuid())
-  code          String          @unique
+  id            String           @id @default(cuid())
+  code          String           @unique
   name          String
   branchId      String
-  branch        Branch          @relation(fields: [branchId], references: [id])
-  isActive      Boolean         @default(true)
+  branch        Branch           @relation(fields: [branchId], references: [id])
+  isActive      Boolean          @default(true)
   stock         StockBalance[]
   movements     StockMovement[]
-  transfersFrom StockTransfer[] @relation("TransferFrom")
-  transfersTo   StockTransfer[] @relation("TransferTo")
+  transfersFrom StockTransfer[]  @relation("TransferFrom")
+  transfersTo   StockTransfer[]  @relation("TransferTo")
   bins          Bin[]
-  createdAt     DateTime        @default(now())
+  claims        PrincipalClaim[]
+  createdAt     DateTime         @default(now())
 }
 
 // ───────────────────────── WMS: Lokasi Bin / Putaway ─────────────────────────
@@ -181,6 +182,7 @@ model Product {
   prices              ProductPrice[]
   promoBuys           Promo[]                   @relation("PromoBuy")
   promoBonuses        Promo[]                   @relation("PromoBonus")
+  claimItems          PrincipalClaimItem[]
   stockChecks         VisitStockCheck[]
   poItems             PurchaseOrderItem[]
   returnItems         SalesReturnItem[]
@@ -286,6 +288,7 @@ model Vendor {
   returns           PurchaseReturn[]
   debitNotes        DebitNote[]
   principalProducts Product[]        @relation("PrincipalProducts")
+  claims            PrincipalClaim[]
   createdAt         DateTime         @default(now())
 }
 
@@ -472,6 +475,39 @@ model ProductPrice {
   createdAt DateTime @default(now())
 
   @@index([productId, channel])
+}
+
+// Klaim & Rebate ke Prinsipal: klaim barang ED/rusak/retur + rebate/insentif.
+// Jurnal otomatis saat SETTLED (lihat modul principalClaims).
+model PrincipalClaim {
+  id           String               @id @default(cuid())
+  number       String               @unique
+  principalId  String
+  principal    Vendor               @relation(fields: [principalId], references: [id])
+  warehouseId  String?
+  warehouse    Warehouse?           @relation(fields: [warehouseId], references: [id])
+  type         String // EXPIRED | DAMAGED | RETURN | REBATE
+  status       String               @default("DRAFT") // DRAFT|SUBMITTED|APPROVED|SETTLED|REJECTED
+  settleMethod String? // AP_CREDIT (nota kredit, kurangi hutang) | CASH (diganti tunai)
+  amount       Decimal              @db.Decimal(18, 2)
+  note         String?
+  settledAt    DateTime?
+  createdById  String?
+  items        PrincipalClaimItem[]
+  createdAt    DateTime             @default(now())
+
+  @@index([principalId, status])
+}
+
+model PrincipalClaimItem {
+  id        String         @id @default(cuid())
+  claimId   String
+  claim     PrincipalClaim @relation(fields: [claimId], references: [id], onDelete: Cascade)
+  productId String
+  product   Product        @relation(fields: [productId], references: [id])
+  qty       Decimal        @db.Decimal(18, 2)
+  unitCost  Decimal        @db.Decimal(18, 2)
+  subtotal  Decimal        @db.Decimal(18, 2)
 }
 
 // Promo bonus barang (trade promo): beli `buyProduct` ≥ minQty → gratis `bonusProduct` × bonusQty.
