@@ -9,14 +9,14 @@ interface Settings {
   companyName: string; npwp: string; address: string; city: string; province: string; postalCode: string;
   provinceCode?: string; regencyCode?: string; districtCode?: string; villageCode?: string;
   phone: string; email: string; website: string; director: string; businessField: string;
-  ppnRate: number; inventoryMethod: "FIFO" | "LIFO" | "AVERAGE";
+  ppnRate: number; inventoryMethod: "FIFO" | "LIFO" | "AVERAGE"; visitRadiusMeters: number;
   fiscalYearStartMonth: number; bookOpenDay: number; bookCloseDay: number; sopText: string;
 }
 
 const EMPTY: Settings = {
   companyName: "", npwp: "", address: "", city: "", province: "", postalCode: "",
   phone: "", email: "", website: "", director: "", businessField: "",
-  ppnRate: 0.11, inventoryMethod: "AVERAGE", fiscalYearStartMonth: 1, bookOpenDay: 1, bookCloseDay: 0, sopText: "",
+  ppnRate: 0.11, inventoryMethod: "AVERAGE", visitRadiusMeters: 100, fiscalYearStartMonth: 1, bookOpenDay: 1, bookCloseDay: 0, sopText: "",
 };
 
 const BULAN = ["Januari", "Februari", "Maret", "April", "Mei", "Juni", "Juli", "Agustus", "September", "Oktober", "November", "Desember"];
@@ -111,6 +111,13 @@ export default function SettingsPage() {
                 </select>
               </Field>
               <p className="text-xs text-slate-500 mt-2">Menentukan harga pokok (HPP) yang dibebankan saat penjualan, dari <b>lapisan biaya</b> tiap penerimaan barang. {form.inventoryMethod === "AVERAGE" ? "Rata-rata tertimbang stok berjalan." : form.inventoryMethod === "FIFO" ? "Stok lama (harga lama) keluar lebih dulu." : "Stok terbaru (harga baru) keluar lebih dulu — catatan: LIFO tidak diakui PSAK untuk laporan keuangan."}</p>
+            </div>
+
+            <div className="mt-5 pt-4 border-t border-slate-100">
+              <Field label="Radius Check-in Kunjungan (meter)">
+                <Input type="number" min={10} max={5000} step={10} disabled={ro} value={form.visitRadiusMeters} onChange={(e) => set("visitRadiusMeters", Number(e.target.value) || 100)} />
+              </Field>
+              <p className="text-xs text-slate-500 mt-2">Jarak maksimal salesman boleh <b>check-in</b> dari titik GPS outlet (geofence). Saat ini: <b>{form.visitRadiusMeters} m</b>.</p>
             </div>
           </Card>
 

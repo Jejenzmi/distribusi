@@ -12,6 +12,7 @@ const PERMISSIONS = [
   "finance.read", "finance.write",
   "reports.read",
   "finance.correction.approve", "purchasing.requisition.approve",
+  "sfa.plan.write", // SPV menyusun rencana kunjungan
   "admin.users.read", "admin.users.write", "admin.audit.read",
 ];
 
@@ -26,11 +27,13 @@ async function main() {
   const staff = await role("staff", "Operasional");
   const salesman = await role("salesman", "Sales lapangan");
   const driver = await role("driver", "Driver/Sopir pengiriman (logistik lapangan)");
+  const spv = await role("spv", "Supervisor/Team Leader sales (menyusun rute kunjungan)");
 
   const staffCodes = new Set(["master.read", "inventory.read", "inventory.write", "sales.read", "sales.write", "purchasing.read", "purchasing.write", "finance.read", "reports.read"]);
-  const managerCodes = new Set([...staffCodes, "master.write", "finance.write", "finance.correction.approve", "purchasing.requisition.approve"]);
+  const managerCodes = new Set([...staffCodes, "master.write", "finance.write", "finance.correction.approve", "purchasing.requisition.approve", "sfa.plan.write"]);
   const salesmanCodes = new Set(["master.read", "sales.read", "sales.write"]);
   const driverCodes = new Set(["master.read", "sales.read"]); // lihat order/surat jalan; aksi logistik tak ber-perm khusus
+  const spvCodes = new Set(["master.read", "sales.read", "sales.write", "reports.read", "sfa.plan.write"]); // susun & pantau rute kunjungan
   const grant = async (roleId: string, codes: Set<string> | "all") => {
     for (const p of allPerms) {
       if (codes !== "all" && !codes.has(p.code)) continue;
@@ -42,6 +45,7 @@ async function main() {
   await grant(staff.id, staffCodes);
   await grant(salesman.id, salesmanCodes);
   await grant(driver.id, driverCodes);
+  await grant(spv.id, spvCodes);
 
   const branch = await prisma.branch.findFirst();
   await prisma.user.upsert({
@@ -54,7 +58,15 @@ async function main() {
     create: { username: "driver", fullName: "Driver Pengiriman", email: "driver@erp.local", position: "Sopir", passwordHash: await bcrypt.hash("driver123", 10), roleId: driver.id, branchId: branch?.id },
     update: { roleId: driver.id },
   });
-  console.log("RBAC OK → roles: admin, manager, staff, salesman, driver. User manager/manager123 & driver/driver123 siap.");
+  await prisma.user.upsert({
+    where: { username: "spv" },
+    create: { username: "spv", fullName: "Supervisor Sales", email: "spv@erp.local", position: "Team Leader", passwordHash: await bcrypt.hash("spv123", 10), roleId: spv.id, branchId: branch?.id },
+    update: { roleId: spv.id },
+  });
+  // Assign semua salesman tanpa supervisor ke user spv ini (default)
+  const spvUser = await prisma.user.findUnique({ where: { username: "spv" } });
+  if (spvUser) await prisma.salesman.updateMany({ where: { supervisorId: null }, data: { supervisorId: spvUser.id } });
+  console.log("RBAC OK → roles: admin, manager, staff, salesman, driver, spv. User spv/spv123 siap.");
   await prisma.$disconnect();
 }
 main();

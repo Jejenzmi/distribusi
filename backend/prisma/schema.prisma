@@ -233,9 +233,10 @@ model Customer {
   regencyCode  String?
   districtCode String?
   villageCode  String?
-  lat         Float?       // lokasi GPS outlet (dari mobile)
+  lat         Float?       // lokasi GPS outlet (titik kunjungan & geofence)
   lng         Float?
   photoUrl    String?      // foto outlet (object name di MinIO)
+  visitPlans  VisitPlan[]
   channel     String?      // segmen outlet: SUPERMARKET|MINIMARKET|PASAR|APOTEK|TOKO_OBAT|SALON|RUMAH_SAKIT|KLINIK
   paymentTermDays Int      @default(30) // termin pembayaran (hari) → jatuh tempo faktur
   branchId    String?      // cabang yang melayani outlet ini
@@ -414,6 +415,34 @@ model JournalEntry {
   lines     JournalLine[]
   corrections Correction[] @relation("CorrectedEntry")
   createdAt DateTime      @default(now())
+}
+
+// ───────────────────────── Rencana Kunjungan (Journey Plan) ─────────────────────────
+// SPV/Team Leader menjadwalkan kunjungan salesman ke outlet tertentu pada tanggal tertentu.
+// Salesman check-in/out di lokasi (divalidasi radius dari titik outlet) + bukti foto.
+model VisitPlan {
+  id               String    @id @default(cuid())
+  salesmanId       String
+  salesman         Salesman  @relation(fields: [salesmanId], references: [id])
+  customerId       String
+  customer         Customer  @relation(fields: [customerId], references: [id])
+  planDate         DateTime  // tanggal rencana kunjungan (per hari)
+  status           String    @default("PLANNED") // PLANNED | CHECKED_IN | DONE | MISSED
+  note             String?
+  createdById      String?   // user SPV penyusun
+  purpose          String    @default("KANVASING") // KANVASING|TAKING_ORDER|COLLECTION|SURVEY
+  checkInAt        DateTime?
+  checkInLat       Float?
+  checkInLng       Float?
+  checkInDistanceM Int?      // jarak (m) dari titik outlet saat check-in
+  checkOutAt       DateTime?
+  checkOutLat      Float?
+  checkOutLng      Float?
+  photoUrl         String?   // bukti kunjungan (MinIO)
+  result           String?
+  createdAt        DateTime  @default(now())
+  @@index([salesmanId, planDate])
+  @@index([planDate, status])
 }
 
 // ───────────────────────── Penawaran (Sales Quotation) ─────────────────────────
@@ -683,10 +712,12 @@ model Salesman {
   phone          String?
   area           String?
   commissionRate Decimal       @default(0) @db.Decimal(5, 4) // fraksi, mis. 0.0200 = 2%
+  supervisorId   String?       // user SPV/Team Leader yang membawahi salesman ini
   isActive       Boolean       @default(true)
   orders         SalesOrder[]
   targets        SalesTarget[]
   visits         SalesVisit[]
+  visitPlans     VisitPlan[]
   user           User?
   createdAt      DateTime      @default(now())
 }
@@ -915,6 +946,7 @@ model AppSetting {
   ppnRate         Decimal  @default(0.11) @db.Decimal(5, 4) // tarif PPN, mis. 0.11 = 11%
   inventoryMethod String   @default("AVERAGE") // FIFO | LIFO | AVERAGE (rata-rata bergerak)
   // Kalender akuntansi (buka/tutup buku)
+  visitRadiusMeters Int    @default(100) // radius geofence check-in kunjungan (meter)
   fiscalYearStartMonth Int @default(1) // bulan awal tahun buku (1=Jan)
   bookOpenDay     Int      @default(1) // tanggal buku dibuka tiap bulan
   bookCloseDay    Int      @default(0) // tanggal buku ditutup tiap bulan (0 = akhir bulan)

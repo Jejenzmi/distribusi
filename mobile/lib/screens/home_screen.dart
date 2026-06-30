@@ -7,6 +7,7 @@ import 'orders_screen.dart';
 import 'tracking_screen.dart';
 import 'profile_screen.dart';
 import 'deliveries_screen.dart';
+import 'journey_screen.dart';
 
 class _Tab {
   final Widget screen;
@@ -33,6 +34,7 @@ class _HomeScreenState extends State<HomeScreen> {
     final role = auth.user?['role'];
     if (role == 'salesman') {
       return const [
+        _Tab(JourneyScreen(), Icons.route_outlined, Icons.route, 'Kunjungan'),
         _Tab(SfaScreen(), Icons.assignment_ind_outlined, Icons.assignment_ind, 'SFA'),
         _Tab(OrdersScreen(), Icons.shopping_cart_outlined, Icons.shopping_cart, 'Penjualan'),
         _Tab(ProfileScreen(), Icons.person_outline, Icons.person, 'Profil'),

@@ -24,6 +24,7 @@ import Logistics from "./pages/Logistics";
 import Assets from "./pages/Assets";
 import CRM from "./pages/CRM";
 import SFA from "./pages/SFA";
+import JourneyPlan from "./pages/JourneyPlan";
 import Legal from "./pages/Legal";
 import Portal from "./pages/Portal";
 import Transfers from "./pages/Transfers";
@@ -77,6 +78,7 @@ export default function App() {
         <Route path="/logistics" element={<Logistics />} />
         <Route path="/crm" element={<CRM />} />
         <Route path="/sfa" element={<SFA />} />
+        <Route path="/journey" element={<JourneyPlan />} />
         <Route path="/legal" element={<Legal />} />
         <Route path="/finance/accounts" element={<Accounts />} />
         <Route path="/finance/journals" element={<Journals />} />
