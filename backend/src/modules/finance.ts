@@ -106,6 +106,19 @@ router.get(
   }),
 );
 
+// Detail faktur (utk cetak): item dari sales order + pelanggan + salesman.
+router.get(
+  "/invoices/:id",
+  asyncHandler(async (req, res) => {
+    const inv = await prisma.invoice.findUnique({
+      where: { id: req.params.id },
+      include: { customer: true, salesOrder: { include: { items: { include: { product: true } }, salesman: { select: { name: true } } } } },
+    });
+    if (!inv) throw ApiError.notFound("Faktur tidak ditemukan");
+    ok(res, inv);
+  }),
+);
+
 router.post(
   "/invoices/:id/pay",
   asyncHandler(async (req, res) => {

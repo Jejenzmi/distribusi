@@ -70,7 +70,8 @@ export default function Purchasing() {
                 <td className="px-4 py-3">{fmtIDR(o.total)}</td>
                 <td className="px-4 py-3"><Badge value={o.status} /></td>
                 <td className="px-4 py-3 text-slate-500">{o.bill?.number ?? "-"}</td>
-                <td className="px-4 py-3 text-right">
+                <td className="px-4 py-3 text-right whitespace-nowrap">
+                  <Button variant="ghost" onClick={() => window.open(`/cetak/po/${o.id}`, "_blank")}>🖨️ PO</Button>
                   {o.status === "DRAFT" && <Button variant="primary" onClick={() => receive.mutate(o.id)} disabled={receive.isPending}>Terima Barang</Button>}
                 </td>
               </tr>

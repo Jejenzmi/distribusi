@@ -188,6 +188,7 @@ export default function Logistics() {
                 </td>
                 <td className="px-4 py-3"><StatusBadge s={s.status} /></td>
                 <td className="px-4 py-3 text-right whitespace-nowrap">
+                  <Button variant="ghost" onClick={() => window.open(`/cetak/surat-jalan/${s.id}`, "_blank")}>🖨️ Surat Jalan</Button>
                   {s.status === "PENDING" && <Button variant="primary" onClick={() => dispatch.mutate(s.id)} disabled={dispatch.isPending}>Berangkatkan</Button>}
                   {s.status === "IN_TRANSIT" && <>
                     <Button variant="secondary" onClick={() => setTrackFor(s)}>+ GPS</Button>

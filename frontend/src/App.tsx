@@ -42,6 +42,8 @@ import WMS from "./pages/WMS";
 import Audit from "./pages/Audit";
 import Users from "./pages/Users";
 import SettingsPage from "./pages/Settings";
+import PrintDoc from "./pages/PrintDoc";
+import CashRecon from "./pages/CashRecon";
 
 function Protected({ children }: { children: React.ReactNode }) {
   const token = useAuth((s) => s.accessToken);
@@ -53,6 +55,7 @@ export default function App() {
     <Routes>
       <Route path="/login" element={<Login />} />
       <Route path="/portal" element={<Portal />} />
+      <Route path="/cetak/:type/:id" element={<Protected><PrintDoc /></Protected>} />
       <Route
         element={
           <Protected>
@@ -85,6 +88,7 @@ export default function App() {
         <Route path="/journey" element={<JourneyPlan />} />
         <Route path="/journey-weekly" element={<WeeklySchedule />} />
         <Route path="/sfa-kpi" element={<SfaKpi />} />
+        <Route path="/cash-recon" element={<CashRecon />} />
         <Route path="/legal" element={<Legal />} />
         <Route path="/finance/accounts" element={<Accounts />} />
         <Route path="/finance/journals" element={<Journals />} />

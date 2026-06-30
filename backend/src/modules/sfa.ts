@@ -560,4 +560,30 @@ router.post(
   }),
 );
 
+// ═════════ Rekap Setoran Kas Harian (kasir) ═════════
+// Per salesman: total tagih (collection) vs total setor (deposit) vs selisih.
+router.get(
+  "/cash-recon",
+  requirePermission("reports.read"),
+  asyncHandler(async (req, res) => {
+    const r = dayRange(req.query.date as string | undefined);
+    const [cols, sessions] = await Promise.all([
+      prisma.sfaCollection.findMany({ where: { createdAt: { gte: r.gte, lt: r.lt } } }),
+      prisma.workSession.findMany({ where: { workDate: { gte: r.gte, lt: r.lt } }, include: { salesman: { select: { name: true } } } }),
+    ]);
+    const agg = new Map<string, { name: string; collection: number; deposit: number; sessions: number }>();
+    const ensure = (id: string, name = "-") => { if (!agg.has(id)) agg.set(id, { name, collection: 0, deposit: 0, sessions: 0 }); return agg.get(id)!; };
+    for (const s of sessions) { const a = ensure(s.salesmanId, s.salesman?.name ?? "-"); a.deposit += Number(s.depositAmount); a.sessions++; }
+    const missing = [...new Set(cols.map((c) => c.salesmanId).filter((x): x is string => !!x && !agg.has(x)))];
+    if (missing.length) {
+      const sm = await prisma.salesman.findMany({ where: { id: { in: missing } }, select: { id: true, name: true } });
+      for (const m of sm) ensure(m.id, m.name);
+    }
+    for (const c of cols) { if (c.salesmanId) ensure(c.salesmanId).collection += Number(c.amount); }
+    const rows = [...agg.entries()].map(([salesmanId, a]) => ({ salesmanId, name: a.name, collection: a.collection, deposit: a.deposit, variance: a.deposit - a.collection, sessions: a.sessions })).sort((x, y) => y.collection - x.collection);
+    const tot = rows.reduce((s, r2) => ({ collection: s.collection + r2.collection, deposit: s.deposit + r2.deposit }), { collection: 0, deposit: 0 });
+    ok(res, { date: r.gte.toISOString().slice(0, 10), rows, totalCollection: tot.collection, totalDeposit: tot.deposit, variance: tot.deposit - tot.collection });
+  }),
+);
+
 export default router;

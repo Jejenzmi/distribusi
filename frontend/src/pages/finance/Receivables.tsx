@@ -52,7 +52,9 @@ export default function Receivables() {
                     <td className="px-4 py-3 text-slate-500">{fmtIDR(inv.creditedAmount ?? 0)}</td>
                     <td className="px-4 py-3 font-medium">{fmtIDR(sisa)}</td>
                     <td className="px-4 py-3"><Badge value={inv.status} /></td>
-                    <td className="px-4 py-3 text-right">
+                    <td className="px-4 py-3 text-right whitespace-nowrap">
+                      <Button variant="ghost" onClick={() => window.open(`/cetak/faktur/${inv.id}`, "_blank")}>🖨️ Faktur</Button>
+                      {Number(inv.paidAmount) > 0 && <Button variant="ghost" onClick={() => window.open(`/cetak/kuitansi/${inv.id}`, "_blank")}>Kuitansi</Button>}
                       {inv.status !== "PAID" && <Button variant="ghost" onClick={() => { setPay(inv); setAmount(String(sisa)); setError(""); }}>Bayar</Button>}
                     </td>
                   </tr>

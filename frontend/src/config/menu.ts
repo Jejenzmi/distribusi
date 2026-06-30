@@ -60,6 +60,7 @@ export const MENU: NavGroup[] = [
       { to: "/finance/accounts", label: "Akun (COA)", short: "Akun", icon: "🏦", color: "#475569", perm: "finance.read" },
       { to: "/finance/journals", label: "Jurnal & Buku Besar", short: "Jurnal", icon: "📒", color: "#ca8a04", perm: "finance.read" },
       { to: "/finance/receivables", label: "Piutang & Hutang", short: "Piutang", icon: "💰", color: "#16a34a", perm: "finance.read" },
+      { to: "/cash-recon", label: "Rekap Setoran Kas", short: "Setoran", icon: "🧾", color: "#16a34a", perm: "reports.read" },
       { to: "/finance/statements", label: "Laporan Keuangan", short: "Neraca/L-R", icon: "⚖️", color: "#0f766e", perm: "finance.read" },
       { to: "/finance/corrections", label: "Koreksi Jurnal", short: "Koreksi", icon: "✏️", color: "#dc2626", perm: "finance.read" },
       { to: "/finance/periods", label: "Tutup Buku", icon: "📕", color: "#b91c1c", perm: "finance.read" },
